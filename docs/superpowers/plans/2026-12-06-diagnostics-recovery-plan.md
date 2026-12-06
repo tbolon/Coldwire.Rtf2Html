@@ -201,7 +201,7 @@ git commit -m "feat: map RTF anomalies to lightweight diagnostics"
 **Interfaces:**
 - Produces:
   - `internal sealed class RtfStrictModeException : RtfParseException`
-  - `RtfParser.Parse(RtfSource source, IReadOnlySet<RtfDiagnosticCode> strictCodes)`.
+  - `RtfParser.Parse(RtfSource source, ISet<RtfDiagnosticCode> strictCodes)`.
 - Strict sélectionné : aucune conversion partielle retournée.
 - Strict non sélectionné : diagnostic best-effort.
 

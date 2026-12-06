@@ -58,7 +58,7 @@ internal static class RtfParser
     /// <exception cref="RtfStrictModeException">Un diagnostic sélectionné est rencontré.</exception>
     internal static RtfDocument Parse(
         RtfSource source,
-        IReadOnlySet<RtfDiagnosticCode> strictCodes)
+        ISet<RtfDiagnosticCode> strictCodes)
     {
         if (source is null)
         {
