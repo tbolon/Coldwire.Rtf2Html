@@ -2,6 +2,19 @@ using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Lit une source RTF binaire sans convertir chaque résultat de lecture comme un texte isolé.
+/// </summary>
+/// <remarks>
+/// Un <see cref="Stream"/> peut livrer moins d'octets que demandé.
+/// Il peut aussi découper une séquence Unicode entre deux appels.
+/// Le lecteur conserve les octets bruts jusqu'au premier '{'.
+/// Il utilise ensuite un <see cref="Decoder"/> pour préserver les caractères dont les octets arrivent sur plusieurs lectures.
+///
+/// Les octets demandés par <c>\binN</c> sont consommés séparément.
+/// Ils ne sont pas interprétés comme du texte RTF.
+/// Le flux sous-jacent reste la propriété de l'appelant.
+/// </remarks>
 internal sealed class RtfStreamReader : TextReader
 {
     private const long TemporarySizeLimit = 16L * 1024L * 1024L;
@@ -15,6 +28,14 @@ internal sealed class RtfStreamReader : TextReader
     private bool _endOfStream;
     private long _bytesRead;
 
+    /// <summary>
+    /// Initialise la lecture d'un flux RTF.
+    /// </summary>
+    /// <param name="stream">Flux binaire à lire. Il n'est pas disposé par ce lecteur.</param>
+    /// <param name="bufferSize">Taille du tampon interne. Elle doit être supérieure à zéro.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> est null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bufferSize"/> est inférieur à 1.</exception>
+    /// <exception cref="RtfLimitException">Un flux seekable dépasse la limite temporaire de 16 Mo.</exception>
     public RtfStreamReader(Stream stream, int bufferSize = 4096)
     {
         if (stream is null)
@@ -42,6 +63,13 @@ internal sealed class RtfStreamReader : TextReader
         }
     }
 
+    /// <summary>
+    /// Change l'encodage utilisé pour les octets RTF textuels encore disponibles.
+    /// </summary>
+    /// <remarks>
+    /// L'encodage est aussi appliqué aux apostrophes hexadécimales rencontrées ensuite.
+    /// Il ne transforme pas rétroactivement les caractères déjà placés dans le buffer intermédiaire.
+    /// </remarks>
     internal Encoding Encoding
     {
         get => _encoding;
@@ -60,18 +88,46 @@ internal sealed class RtfStreamReader : TextReader
         }
     }
 
+    /// <summary>
+    /// Lit le prochain caractère RTF décodé.
+    /// </summary>
+    /// <returns>Le caractère suivant, ou -1 à la fin du flux.</returns>
+    /// <remarks>
+    /// Cette méthode remplit d'abord les caractères disponibles à partir du buffer brut.
+    /// Le retour -1 signifie qu'aucun octet RTF exploitable ne reste.
+    /// </remarks>
     public override int Peek()
     {
         FillCharacters();
         return _characters.Count == 0 ? -1 : _characters.Peek();
     }
 
+    /// <summary>
+    /// Lit le prochain caractère RTF décodé.
+    /// </summary>
+    /// <returns>Le caractère suivant, ou -1 à la fin du flux.</returns>
+    /// <remarks>
+    /// Le caractère est retiré du buffer interne.
+    /// La lecture peut provoquer une lecture supplémentaire du flux sous-jacent.
+    /// Cela arrive lorsqu'un caractère dépend d'octets futurs.
+    /// </remarks>
     public override int Read()
     {
         FillCharacters();
         return _characters.Count == 0 ? -1 : _characters.Dequeue();
     }
 
+    /// <summary>
+    /// Consomme exactement <paramref name="count"/> octets comme payload binaire.
+    /// </summary>
+    /// <param name="count">Nombre d'octets binaire à retirer sans décodage texte.</param>
+    /// <returns>Les octets binaires consommés.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> est négatif.</exception>
+    /// <exception cref="RtfParseException">Le flux se termine avant la fin du payload.</exception>
+    /// <remarks>
+    /// Cette méthode empêche le lexer de confondre des octets arbitraires avec du texte RTF ou des caractères encodés.
+    /// Les octets restant après les <paramref name="count"/> octets redeviennent disponibles pour la syntaxe RTF.
+    /// </remarks>
     internal byte[] ReadBinaryBytes(int count)
     {
         if (count < 0)
@@ -153,6 +209,14 @@ internal sealed class RtfStreamReader : TextReader
         }
     }
 
+    /// <summary>
+    /// Lit un nouveau bloc depuis le flux et vérifie la limite temporaire.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Stream.Read(byte[], int, int)"/> n'est pas tenu de remplir intégralement son tampon.
+    /// Cette méthode conserve tout résultat partiel.
+    /// Elle recommence jusqu'à obtenir une séquence décodable ou la fin du flux.
+    /// </remarks>
     private void ReadMoreBytes()
     {
         var read = _stream.Read(_readBuffer, 0, _readBuffer.Length);
@@ -174,6 +238,13 @@ internal sealed class RtfStreamReader : TextReader
         }
     }
 
+    /// <summary>
+    /// Recherche le premier '{' puis retire tout préambule précédent.
+    /// </summary>
+    /// <remarks>
+    /// Cette étape permet au lecteur d'ignorer des octets accidentels ou un préambule de transport.
+    /// Ils n'entrent pas dans le lexer.
+    /// </remarks>
     private void PrepareStart()
     {
         if (_started)
@@ -197,6 +268,13 @@ internal sealed class RtfStreamReader : TextReader
         _started = true;
     }
 
+    /// <summary>
+    /// Nettoie les buffers internes lorsqu'un wrapper est disposé.
+    /// </summary>
+    /// <remarks>
+    /// Le flux RTF fourni reste ouvert : sa propriété appartient à l'appelant.
+    /// Cette méthode ne sert qu'à libérer les petites structures de lecture internes.
+    /// </remarks>
     protected override void Dispose(bool disposing)
     {
         if (disposing)

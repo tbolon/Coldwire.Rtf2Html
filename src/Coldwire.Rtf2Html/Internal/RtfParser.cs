@@ -2,6 +2,15 @@ using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Reconstruit le document visible minimal et transforme les anomalies locales en diagnostics.
+/// </summary>
+/// <remarks>
+/// Le parseur maintient une pile de groupes.
+/// Cette pile distingue le texte visible des destinations ignorées comme les tables de polices.
+/// Les anomalies récupérables ne doivent pas interrompre le texte suivant.
+/// Les limites de profondeur et les erreurs globales restent des exceptions typées.
+/// </remarks>
 internal static class RtfParser
 {
     private const int TemporaryDepthLimit = 256;
@@ -22,6 +31,19 @@ internal static class RtfParser
         "plain"
     };
 
+    /// <summary>
+    /// Analyse une source RTF en conservant le texte récupérable et les anomalies locales.
+    /// </summary>
+    /// <param name="source">Source RTF non null à analyser.</param>
+    /// <returns>Document interne contenant groupes, diagnostics et texte visible.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> est null.</exception>
+    /// <exception cref="RtfLimitException">Une limite globale temporaire est dépassée.</exception>
+    /// <exception cref="RtfParseException">Une anomalie globale empêche l'analyse de continuer.</exception>
+    /// <remarks>
+    /// La lecture s'arrête en erreur globale sans résultat partiel publié.
+    /// Un groupe mal fermé conserve les données récupérables.
+    /// Une page de code inconnue ou une construction ignorée ajoute un diagnostic stable.
+    /// </remarks>
     internal static RtfDocument Parse(RtfSource source)
     {
         if (source is null)
@@ -207,6 +229,16 @@ internal static class RtfParser
             visibleText.ToString());
     }
 
+    /// <summary>
+    /// Recherche si un groupe ou l'un de ses parents appartient à une destination ignorée.
+    /// </summary>
+    /// <param name="group">Groupe courant à examiner.</param>
+    /// <returns><see langword="true"/> si le texte du groupe ne doit pas devenir visible.</returns>
+    /// <remarks>
+    /// La remontée aux parents est essentielle.
+    /// Une destination ignorée peut ouvrir plusieurs sous-groupes.
+    /// Chaque sous-groupe hérite de cette omission.
+    /// </remarks>
     private static bool IsIgnored(RtfGroup group)
     {
         var current = group;
@@ -223,6 +255,13 @@ internal static class RtfParser
         return false;
     }
 
+    /// <summary>
+    /// Vérifie qu'une valeur entière peut représenter un caractère Unicode valide.
+    /// </summary>
+    /// <remarks>
+    /// Les demi-surrogates sont exclues ici.
+    /// Seuls les caractères scalaires ou les futures paires UTF-16 sont ajoutés comme texte visible.
+    /// </remarks>
     private static bool IsWithinUnicodeRange(int value)
     {
         return value >= 0 &&
@@ -230,6 +269,13 @@ internal static class RtfParser
             !(value >= 0xd800 && value <= 0xdfff);
     }
 
+    /// <summary>
+    /// Résout une page de code RTF vers un encodage .NET.
+    /// </summary>
+    /// <remarks>
+    /// Cette fonction retourne null sans modifier l'encodage courant lorsqu'une page n'est pas disponible.
+    /// Le caller produit alors un diagnostic local.
+    /// </remarks>
     private static Encoding? TryGetEncoding(int codePage)
     {
         if (codePage == 1252)

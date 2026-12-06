@@ -3,14 +3,14 @@ using System.Text;
 using Xunit;
 using Coldwire.Rtf2Html.Internal;
 
-namespace Coldwire.Rtf2Html.Tests;
+namespace Coldwire.Rtf2Html;
 
 public sealed class AssemblyTests
 {
     [Fact]
     public void LibraryAssembly_IsAvailable()
     {
-        var assembly = Assembly.Load("Coldwire.Rtf2Html");
+        var assembly = global::System.Reflection.Assembly.Load("Coldwire.Rtf2Html");
 
         Assert.Equal("Coldwire.Rtf2Html", assembly.GetName().Name);
     }

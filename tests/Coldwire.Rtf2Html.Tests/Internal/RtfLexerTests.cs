@@ -1,8 +1,7 @@
 using Coldwire.Rtf2Html.Internal;
 using System.Text;
 using Xunit;
-
-namespace Coldwire.Rtf2Html.Tests;
+namespace Coldwire.Rtf2Html.Internal;
 
 public sealed class RtfLexerTests
 {

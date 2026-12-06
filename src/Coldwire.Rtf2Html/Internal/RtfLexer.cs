@@ -2,12 +2,29 @@ using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Transforme une séquence RTF en jetons structurés sans interpréter sa mise en forme.
+/// </summary>
+/// <remarks>
+/// Le lexer respecte les règles de bord du format RTF.
+/// Les lettres constituent un mot de contrôle.
+/// Les backslashes suivis d'un autre caractère constituent un symbole.
+/// Les accolades délimitent les groupes.
+/// <c>\binN</c> exige une consommation exacte d'un payload.
+///
+/// Le lexer conserve les offsets pour permettre aux étapes suivantes d'associer un diagnostic à l'emplacement source.
+/// </remarks>
 internal sealed class RtfLexer
 {
     private readonly TextReader _reader;
     private int _sourceOffset;
     private int _tokenCount;
 
+    /// <summary>
+    /// Initialise le lexer avec une source RTF normalisée.
+    /// </summary>
+    /// <param name="source">Source dont les données ne sont ni copiées ni disposées.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> est null.</exception>
     public RtfLexer(RtfSource source)
     {
         if (source is null)
@@ -18,6 +35,16 @@ internal sealed class RtfLexer
         _reader = source.Reader;
     }
 
+    /// <summary>
+    /// Énumère tous les jetons RTF de la source.
+    /// </summary>
+    /// <returns>Une séquence paresseuse de jetons et de leur offset temporaire.</returns>
+    /// <exception cref="RtfLimitException">Le nombre temporaire de jetons dépasse 500 000.</exception>
+    /// <remarks>
+    /// La séquence reste paresseuse afin que les limites puissent être détectées pendant l'analyse.
+    /// Elle ne convertit pas tout le résultat avant de traiter les données binaires.
+    /// Le <see cref="RtfStreamReader"/> peut ainsi conserver les octets bruts.
+    /// </remarks>
     internal IEnumerable<RtfToken> ReadAll()
     {
         while (true)
@@ -52,6 +79,15 @@ internal sealed class RtfLexer
         }
     }
 
+    /// <summary>
+    /// Interprète le caractère suivant comme un mot de contrôle ou un symbole RTF.
+    /// </summary>
+    /// <remarks>
+    /// Cette séparation est nécessaire parce qu'un mot de contrôle peut avoir une valeur numérique facultative.
+    /// Un symbole tel que <c>\'</c> porte une donnée de deux caractères.
+    /// <c>\binN</c> appelle immédiatement la lecture brute.
+    /// La payload n'est ainsi jamais découpée en jetons textuels.
+    /// </remarks>
     private IEnumerable<RtfToken> ReadControl()
     {
         var offset = _sourceOffset - 1;
@@ -142,6 +178,13 @@ internal sealed class RtfLexer
         }
     }
 
+    /// <summary>
+    /// Regroupe les caractères ordinaires jusqu'au prochain caractère syntaxique.
+    /// </summary>
+    /// <remarks>
+    /// Regrouper les caractères limite le nombre de jetons produits.
+    /// Cela évite au parser de réassembler des caractères adjacents sans rôle RTF distinct.
+    /// </remarks>
     private IEnumerable<RtfToken> ReadText(int firstCharacter)
     {
         var offset = _sourceOffset - 1;
@@ -162,6 +205,14 @@ internal sealed class RtfLexer
         yield return new RtfTextToken(text.ToString(), offset);
     }
 
+    /// <summary>
+    /// Lit un payload binaire après un contrôle <c>\binN</c>.
+    /// </summary>
+    /// <remarks>
+    /// Pour un <see cref="RtfStreamReader"/>, les octets sont lus directement depuis le buffer brut.
+    /// Pour un lecteur texte, ils ne peuvent pas être reconstruits de manière fiable.
+    /// Ils sont remplacés par une séquence vide observable par le parser.
+    /// </remarks>
     private byte[] ReadBinary(int count)
     {
         if (_reader is RtfStreamReader streamReader)
@@ -193,6 +244,13 @@ internal sealed class RtfLexer
         return _reader.Peek();
     }
 
+    /// <summary>
+    /// Avance la position logique avec la même convention que les offsets temporaires.
+    /// </summary>
+    /// <remarks>
+    /// Cette position sert aux diagnostics internes.
+    /// Elle ne doit pas être considérée comme une unité stable de l'API publique.
+    /// </remarks>
     private int ReadCharacter()
     {
         var character = _reader.Read();
@@ -220,6 +278,13 @@ internal sealed class RtfLexer
         return char.ToUpperInvariant(character) - 'A' + 10;
     }
 
+    /// <summary>
+    /// Limite le nombre de jetons intermédiaires.
+    /// Cette garde évite une croissance explosive lorsqu'une entrée contient une répétition sans structure significative.
+    /// </summary>
+    /// <param name="token">Jeton produit.</param>
+    /// <returns>Le même jeton après contrôle de la limite.</returns>
+    /// <exception cref="RtfLimitException">Plus de 500 000 jetons sont produits.</exception>
     private RtfToken RecordToken(RtfToken token)
     {
         _tokenCount++;

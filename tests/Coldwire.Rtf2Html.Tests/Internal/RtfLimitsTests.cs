@@ -1,7 +1,6 @@
 using Coldwire.Rtf2Html.Internal;
 using Xunit;
-
-namespace Coldwire.Rtf2Html.Tests;
+namespace Coldwire.Rtf2Html.Internal;
 
 public sealed class RtfLimitsTests
 {
