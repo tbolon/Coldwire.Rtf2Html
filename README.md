@@ -39,4 +39,4 @@ Le rendu PDF, la mise en page PDF et l'intégration QuestPDF sont pris en charge
 
 ## Licence
 
-TODO : valider la provenance du code réutilisé et ajouter les notices requises avant publication.
+RtfPipe est utilisable sous licence MIT avec attribution à Eric Domke. Avant toute copie ou redistribution de code RtfPipe, conserver la licence complète et consulter l'[inventaire de provenance](docs/provenance/rtfpipe-inventory.md) et les [notices tierces](docs/provenance/third-party-notices.md).

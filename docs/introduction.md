@@ -52,7 +52,7 @@ TODO : identifier les versions exactes de Windows, RichEdit et .NET utilisées p
 
 ## À figer avant l'implémentation
 
-- TODO : vérifier la provenance exacte du code RtfPipe réutilisable.
-- TODO : inventorier les modifications locales apportées au code RtfPipe.
+- L'inventaire vérifié est disponible dans [docs/provenance/rtfpipe-inventory.md](provenance/rtfpipe-inventory.md).
+- Les modifications locales historiques sont suivies dans [docs/provenance/local-modifications.md](provenance/local-modifications.md).
 - TODO : définir le corpus initial issu de `RichTextBox`/RichEdit.
 - TODO : valider les notices de licence et les fixtures redistribuables.
