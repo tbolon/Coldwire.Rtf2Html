@@ -43,7 +43,10 @@ public sealed class RtfParserTests
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi{\*\unknown\bin8 ABCDEFGH}Fin}"));
 
         Assert.Equal("Fin", document.VisibleText);
-        Assert.Contains(document.Diagnostics, diagnostic => diagnostic.CodeText == "BINARY-IGNORED");
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnsupportedConstruction &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Warning &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Binary);
     }
 
     [Fact]
@@ -52,7 +55,10 @@ public sealed class RtfParserTests
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour"));
 
         Assert.Equal("Bonjour", document.VisibleText);
-        Assert.Contains(document.Diagnostics, diagnostic => diagnostic.CodeText == "UNBALANCED-GROUP");
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnbalancedGroup &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Error &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Group);
     }
 
     [Fact]
@@ -86,5 +92,42 @@ public sealed class RtfParserTests
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\u55296?}"));
 
         Assert.Equal(string.Empty, document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_UnknownControlUsesUnsupportedConstruction()
+    {
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi{\*\unknown}Fin}"));
+
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnsupportedConstruction &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Warning &&
+            diagnostic.Construction == RtfDiagnosticConstruction.ControlWord);
+        Assert.Equal("Fin", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_UnknownCodePageUsesUnknownCodePage()
+    {
+        var bytes = System.Text.Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg9999 caf\'e9}");
+        using var stream = new MemoryStream(bytes);
+        var document = RtfParser.Parse(new RtfSource(stream));
+
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnknownCodePage &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Warning &&
+            diagnostic.Construction == RtfDiagnosticConstruction.CodePage);
+    }
+
+    [Fact]
+    public void RtfParser_UnbalancedGroupUsesErrorAndKeepsText()
+    {
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour"));
+
+        Assert.Equal("Bonjour", document.VisibleText);
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnbalancedGroup &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Error &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Group);
     }
 }

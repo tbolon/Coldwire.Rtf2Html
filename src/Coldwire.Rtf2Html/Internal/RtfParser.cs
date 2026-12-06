@@ -100,9 +100,11 @@ internal static class RtfParser
                     {
                         group.IsIgnored = true;
                         diagnostics.Add(new RtfDiagnostic(
-                            "UNKNOWN-CONTROL",
+                            RtfDiagnosticSeverity.Warning,
+                            RtfDiagnosticCode.UnsupportedConstruction,
                             "Constructeur RTF ignoré.",
                             "Le groupe associé est ignoré.",
+                            RtfDiagnosticConstruction.ControlWord,
                             controlWord.SourceOffset));
                     }
 
@@ -126,9 +128,11 @@ internal static class RtfParser
                         else
                         {
                             diagnostics.Add(new RtfDiagnostic(
-                                "UNKNOWN-CODEPAGE",
+                                RtfDiagnosticSeverity.Warning,
+                                RtfDiagnosticCode.UnknownCodePage,
                                 "Page de code RTF non prise en charge : " + controlWord.Value.Value,
                                 "La page de code courante est conservée.",
+                                RtfDiagnosticConstruction.CodePage,
                                 controlWord.SourceOffset));
                         }
                     }
@@ -156,9 +160,11 @@ internal static class RtfParser
                     else if (!KnownControlWords.Contains(controlWord.Name))
                     {
                         diagnostics.Add(new RtfDiagnostic(
-                            "UNKNOWN-CONTROL",
+                            RtfDiagnosticSeverity.Warning,
+                            RtfDiagnosticCode.UnsupportedConstruction,
                             "Control word RTF non pris en charge : " + controlWord.Name,
                             "Le control word est ignoré.",
+                            RtfDiagnosticConstruction.ControlWord,
                             controlWord.SourceOffset));
                     }
                     break;
@@ -180,9 +186,11 @@ internal static class RtfParser
                 case RtfBinaryToken binary:
                     group.Tokens.Add(binary);
                     diagnostics.Add(new RtfDiagnostic(
-                        "BINARY-IGNORED",
+                        RtfDiagnosticSeverity.Warning,
+                        RtfDiagnosticCode.UnsupportedConstruction,
                         "Payload RTF binaire omis.",
                         "Le payload n'est pas ajouté au texte visible.",
+                        RtfDiagnosticConstruction.Binary,
                         binary.SourceOffset));
                     break;
 
@@ -217,9 +225,11 @@ internal static class RtfParser
         if (unbalanced > 0)
         {
             diagnostics.Add(new RtfDiagnostic(
-                "UNBALANCED-GROUP",
+                RtfDiagnosticSeverity.Error,
+                RtfDiagnosticCode.UnbalancedGroup,
                 "Le document RTF contient un groupe non fermé.",
                 "Les données récupérables ont été conservées.",
+                RtfDiagnosticConstruction.Group,
                 null));
         }
 
@@ -282,18 +292,10 @@ internal static class RtfParser
         {
             return Encoding.GetEncoding("iso-8859-1");
         }
-
-        try
+        if (codePage == 65001)
         {
-            return Encoding.GetEncoding(codePage);
+            return Encoding.UTF8;
         }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (NotSupportedException)
-        {
-            return null;
-        }
+        return null;
     }
 }

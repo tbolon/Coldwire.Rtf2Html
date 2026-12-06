@@ -46,23 +46,14 @@ internal enum RtfDiagnosticConstruction
 internal sealed class RtfDiagnostic
 {
     /// <summary>
-    /// Initialise un diagnostic temporaire lié à une construction RTF.
-    /// </summary>
-    /// <param name="code">Code stable utilisé pour comparer et tester les anomalies.</param>
-    /// <param name="message">Description lisible de l'anomalie.</param>
-    /// <param name="action">Action déjà appliquée au texte ou au modèle.</param>
-    /// <param name="sourceOffset">Position source temporaire, lorsqu'elle est disponible.</param>
-    public RtfDiagnostic(string code, string message, string action, int? sourceOffset)
-    {
-        CodeText = code;
-        Message = message;
-        Action = action;
-        SourceOffset = sourceOffset;
-    }
-
-    /// <summary>
     /// Initialise un diagnostic structuré avec sa sévérité, son code large et sa construction.
     /// </summary>
+    /// <param name="severity">Sévérité du diagnostic.</param>
+    /// <param name="code">Code large stable.</param>
+    /// <param name="message">Description lisible de l'anomalie.</param>
+    /// <param name="action">Action appliquée au contenu ou au modèle.</param>
+    /// <param name="construction">Zone générale du modèle concernée.</param>
+    /// <param name="sourceOffset">Position source temporaire, lorsqu'elle est disponible.</param>
     public RtfDiagnostic(
         RtfDiagnosticSeverity severity,
         RtfDiagnosticCode code,
@@ -83,8 +74,6 @@ internal sealed class RtfDiagnostic
     internal RtfDiagnosticSeverity? Severity { get; }
     /// <summary>Code large du diagnostic structuré.</summary>
     internal RtfDiagnosticCode? Code { get; }
-    /// <summary>Code historique temporaire conservé pendant la migration.</summary>
-    internal string? CodeText { get; }
     /// <summary>Zone générale du modèle RTF concernée.</summary>
     internal RtfDiagnosticConstruction? Construction { get; }
     /// <summary>Description lisible de l'anomalie constatée.</summary>
