@@ -10,3 +10,4 @@ TestResults/
 *.suo
 *.user
 *.received.*
+.worktrees/
