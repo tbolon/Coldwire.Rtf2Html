@@ -43,7 +43,7 @@ public sealed class RtfParserTests
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi{\*\unknown\bin8 ABCDEFGH}Fin}"));
 
         Assert.Equal("Fin", document.VisibleText);
-        Assert.Contains(document.Diagnostics, diagnostic => diagnostic.Code == "BINARY-IGNORED");
+        Assert.Contains(document.Diagnostics, diagnostic => diagnostic.CodeText == "BINARY-IGNORED");
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class RtfParserTests
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour"));
 
         Assert.Equal("Bonjour", document.VisibleText);
-        Assert.Contains(document.Diagnostics, diagnostic => diagnostic.Code == "UNBALANCED-GROUP");
+        Assert.Contains(document.Diagnostics, diagnostic => diagnostic.CodeText == "UNBALANCED-GROUP");
     }
 
     [Fact]
