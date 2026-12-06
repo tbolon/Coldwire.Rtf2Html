@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Coldwire.Rtf2Html/Coldwire.Rtf2Html.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Coldwire.Rtf2Html.Tests/Coldwire.Rtf2Html.Tests.csproj" />
+  </Folder>
+</Solution>

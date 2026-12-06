@@ -1,0 +1,73 @@
+using System.Reflection;
+using System.Text;
+using Xunit;
+using Coldwire.Rtf2Html.Internal;
+
+namespace Coldwire.Rtf2Html.Tests;
+
+public sealed class AssemblyTests
+{
+    [Fact]
+    public void LibraryAssembly_IsAvailable()
+    {
+        var assembly = Assembly.Load("Coldwire.Rtf2Html");
+
+        Assert.Equal("Coldwire.Rtf2Html", assembly.GetName().Name);
+    }
+
+    [Fact]
+    public void RtfSource_FromStringExposesReader()
+    {
+        var source = new RtfSource(@"{\rtf1\ansi Bonjour}");
+
+        Assert.Equal(@"{\rtf1\ansi Bonjour}", source.Reader.ReadToEnd());
+    }
+
+    [Fact]
+    public void RtfSource_FromTextReaderExposesReader()
+    {
+        using var reader = new StringReader(@"{\rtf1\ansi Bonjour}");
+        var source = new RtfSource(reader);
+
+        Assert.Equal(@"{\rtf1\ansi Bonjour}", source.Reader.ReadToEnd());
+        Assert.True(reader.Read() == -1);
+    }
+
+    [Fact]
+    public void RtfSource_FromStreamLeavesStreamOpen()
+    {
+        var bytes = Encoding.UTF8.GetBytes(@"{\rtf1\ansi Bonjour}");
+        using var stream = new MemoryStream(bytes);
+        var source = new RtfSource(stream);
+
+        Assert.Equal(@"{\rtf1\ansi Bonjour}", source.Reader.ReadToEnd());
+        Assert.True(stream.CanRead);
+    }
+
+    [Fact]
+    public void RtfStreamReader_SkipsBytesBeforeFirstGroup()
+    {
+        var bytes = Encoding.ASCII.GetBytes("preamble" + @"{\rtf1\ansi Bonjour}");
+        using var stream = new MemoryStream(bytes);
+        using var reader = new RtfStreamReader(stream, bufferSize: 4);
+
+        Assert.Equal(@"{\rtf1\ansi Bonjour}", reader.ReadToEnd());
+    }
+
+    [Fact]
+    public void RtfStreamReader_SplitsUtf8SequenceAcrossBuffers()
+    {
+        var bytes = Encoding.UTF8.GetBytes(@"{\rtf1\ansi café}");
+        using var stream = new MemoryStream(bytes);
+        using var reader = new RtfStreamReader(stream, bufferSize: 2);
+        var text = new StringBuilder();
+        int character;
+
+        while ((character = reader.Read()) != -1)
+        {
+            text.Append((char)character);
+        }
+
+        Assert.Equal(@"{\rtf1\ansi café}", text.ToString());
+    }
+}

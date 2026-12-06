@@ -1,1 +1,42 @@
 # Coldwire.Rtf2Html
+
+Bibliothèque .NET destinée à convertir du contenu RTF en fragment HTML autonome.
+
+> **État :** projet en phase de cadrage ; aucune API publique ni version NuGet n'est encore publiée.
+
+## Objectif
+
+Isoler la conversion RTF vers HTML de son futur rendu PDF afin que le résultat puisse être consommé par une bibliothèque distincte, notamment une intégration QuestPDF.
+
+La priorité du convertisseur est de préserver le texte visible et d'exposer les dégradations, plutôt que de reproduire la mise en page RTF à l'identique.
+
+## Installation
+
+TODO : publier le nom et la version du package NuGet.
+
+## Exemple
+
+TODO : ajouter un exemple une fois le nom et les signatures de l'API publique stabilisés.
+
+## Fonctionnalités prévues
+
+- sortie sous forme de fragment HTML ;
+- conservation de la structure sémantique du document ;
+- styles inline pour les caractéristiques supportées ;
+- conversion best-effort accompagnée de diagnostics ;
+- traitement extensible des images et objets ;
+- cibles `net8.0` et `net472`.
+
+## Projet
+
+- [Introduction et historique](docs/introduction.md)
+- [Exigences produit](docs/requirements.md)
+- [Architecture](docs/architecture.md)
+
+## Périmètre
+
+Le rendu PDF, la mise en page PDF et l'intégration QuestPDF sont pris en charge par des projets distincts.
+
+## Licence
+
+TODO : valider la provenance du code réutilisé et ajouter les notices requises avant publication.
