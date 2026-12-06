@@ -46,13 +46,58 @@ internal static class RtfParser
     /// </remarks>
     internal static RtfDocument Parse(RtfSource source)
     {
+        return Parse(source, new HashSet<RtfDiagnosticCode>());
+    }
+
+    /// <summary>
+    /// Analyse une source en rendant fatals uniquement les codes strictement sélectionnés.
+    /// </summary>
+    /// <param name="source">Source RTF à analyser.</param>
+    /// <param name="strictCodes">Codes qui doivent stopper la conversion.</param>
+    /// <returns>Document récupérable lorsque aucun code sélectionné n'est rencontré.</returns>
+    /// <exception cref="RtfStrictModeException">Un diagnostic sélectionné est rencontré.</exception>
+    internal static RtfDocument Parse(
+        RtfSource source,
+        IReadOnlySet<RtfDiagnosticCode> strictCodes)
+    {
         if (source is null)
         {
             throw new ArgumentNullException(nameof(source));
         }
+        if (strictCodes is null)
+        {
+            throw new ArgumentNullException(nameof(strictCodes));
+        }
 
         var lexer = new RtfLexer(source);
         var diagnostics = new List<RtfDiagnostic>();
+
+        RtfDiagnostic AddDiagnostic(
+            RtfDiagnosticSeverity severity,
+            RtfDiagnosticCode code,
+            string message,
+            string action,
+            RtfDiagnosticConstruction construction,
+            int? sourceOffset)
+        {
+            var diagnostic = new RtfDiagnostic(
+                severity,
+                code,
+                message,
+                action,
+                construction,
+                sourceOffset);
+
+            diagnostics.Add(diagnostic);
+
+            if (strictCodes.Contains(code))
+            {
+                throw new RtfStrictModeException(diagnostic);
+            }
+
+            return diagnostic;
+        }
+
         var root = new RtfGroup(null!);
         var stack = new Stack<RtfGroup>();
         stack.Push(root);
@@ -99,13 +144,13 @@ internal static class RtfParser
                     if (string.Equals(controlWord.Name, "unknown", StringComparison.OrdinalIgnoreCase))
                     {
                         group.IsIgnored = true;
-                        diagnostics.Add(new RtfDiagnostic(
+                        AddDiagnostic(
                             RtfDiagnosticSeverity.Warning,
                             RtfDiagnosticCode.UnsupportedConstruction,
                             "Constructeur RTF ignoré.",
                             "Le groupe associé est ignoré.",
                             RtfDiagnosticConstruction.ControlWord,
-                            controlWord.SourceOffset));
+                            controlWord.SourceOffset);
                     }
 
                     if (string.Equals(controlWord.Name, "uc", StringComparison.OrdinalIgnoreCase) &&
@@ -127,13 +172,13 @@ internal static class RtfParser
                         }
                         else
                         {
-                            diagnostics.Add(new RtfDiagnostic(
+                            AddDiagnostic(
                                 RtfDiagnosticSeverity.Warning,
                                 RtfDiagnosticCode.UnknownCodePage,
                                 "Page de code RTF non prise en charge : " + controlWord.Value.Value,
                                 "La page de code courante est conservée.",
                                 RtfDiagnosticConstruction.CodePage,
-                                controlWord.SourceOffset));
+                                controlWord.SourceOffset);
                         }
                     }
 
@@ -149,6 +194,13 @@ internal static class RtfParser
                         controlWord.Value.HasValue &&
                         !IsWithinUnicodeRange(controlWord.Value.Value))
                     {
+                        AddDiagnostic(
+                            RtfDiagnosticSeverity.Error,
+                            RtfDiagnosticCode.TextDegradation,
+                            "Valeur Unicode RTF hors limites.",
+                            "La valeur n'a pas été ajoutée au texte visible.",
+                            RtfDiagnosticConstruction.Unicode,
+                            controlWord.SourceOffset);
                         unicodeFallback = unicodeFallbackCount;
                     }
 
@@ -159,13 +211,13 @@ internal static class RtfParser
                     }
                     else if (!KnownControlWords.Contains(controlWord.Name))
                     {
-                        diagnostics.Add(new RtfDiagnostic(
+                        AddDiagnostic(
                             RtfDiagnosticSeverity.Warning,
                             RtfDiagnosticCode.UnsupportedConstruction,
                             "Control word RTF non pris en charge : " + controlWord.Name,
                             "Le control word est ignoré.",
                             RtfDiagnosticConstruction.ControlWord,
-                            controlWord.SourceOffset));
+                            controlWord.SourceOffset);
                     }
                     break;
 
@@ -185,13 +237,13 @@ internal static class RtfParser
 
                 case RtfBinaryToken binary:
                     group.Tokens.Add(binary);
-                    diagnostics.Add(new RtfDiagnostic(
+                    AddDiagnostic(
                         RtfDiagnosticSeverity.Warning,
                         RtfDiagnosticCode.UnsupportedConstruction,
                         "Payload RTF binaire omis.",
                         "Le payload n'est pas ajouté au texte visible.",
                         RtfDiagnosticConstruction.Binary,
-                        binary.SourceOffset));
+                        binary.SourceOffset);
                     break;
 
                 case RtfTextToken text:
@@ -224,13 +276,13 @@ internal static class RtfParser
 
         if (unbalanced > 0)
         {
-            diagnostics.Add(new RtfDiagnostic(
+            AddDiagnostic(
                 RtfDiagnosticSeverity.Error,
                 RtfDiagnosticCode.UnbalancedGroup,
                 "Le document RTF contient un groupe non fermé.",
                 "Les données récupérables ont été conservées.",
                 RtfDiagnosticConstruction.Group,
-                null));
+                null);
         }
 
         return new RtfDocument(
