@@ -6,7 +6,9 @@
 
 Le dépôt `tbolon/QuestPDFExtensions` contient l'internalisation RtfPipe dans le commit `0f4a32d` avec 87 fichiers ajoutés sous `src/QuestPDFExtensions.Rtf/RtfParsing`.
 
-Le sous-module RtfPipe pointait vers `ab760a31af9b735caf5502597f6b6aca61384d25` au commit d'internalisation `0f4a32d`.
+Le sous-module RtfPipe pointait vers `ab760a31af9b735caf5502597f6b6aca61384d25` au commit d'internalisation `0f4a32d6d87f86e7cd24b113729c66c767f81b36`.
+Référence immuable de l'internalisation : `https://github.com/tbolon/QuestPDFExtensions/tree/0f4a32d6d87f86e7cd24b113729c66c767f81b36`.
+Référence immuable du sous-module RtfPipe : `https://github.com/tbolon/RtfPipe/tree/ab760a31af9b735caf5502597f6b6aca61384d25`.
 
 Le pointeur a ensuite évolué vers `11afc0b84e0d2b0b356744868e4d88b2b4645880`, qui est un enfant direct de `ab760a31...`, avant les commits ultérieurs de refactor et de correction.
 

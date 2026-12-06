@@ -1,5 +1,9 @@
 MIT License
 
+Source: https://github.com/tbolon/RtfPipe
+Revision: ab760a31af9b735caf5502597f6b6aca61384d25
+Immutable URL: https://github.com/tbolon/RtfPipe/tree/ab760a31af9b735caf5502597f6b6aca61384d25
+
 Copyright (c) 2018 Eric Domke
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

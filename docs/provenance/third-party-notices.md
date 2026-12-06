@@ -2,7 +2,13 @@
 
 ## RtfPipe
 
-Le projet RtfPipe est distribué sous licence MIT.
+Source vérifiée : `https://github.com/tbolon/RtfPipe`
+
+Révision vérifiée : `ab760a31af9b735caf5502597f6b6aca61384d25`
+
+URL immuable : `https://github.com/tbolon/RtfPipe/tree/ab760a31af9b735caf5502597f6b6aca61384d25`
+
+Le projet RtfPipe est distribué sous licence MIT à cette révision.
 
 Copyright (c) 2018 Eric Domke
 

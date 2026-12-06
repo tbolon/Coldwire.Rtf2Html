@@ -185,7 +185,7 @@ Attendu : aucune référence externe ou HTML brut ne subsiste dans le cœur.
 
 Conserver la licence complète et les mentions de copyright nécessaires pour chaque source confirmée.
 
-Attendu : chaque fichier licensié possède une attribution vérifiable avant publication.
+Attendu : chaque fichier licencié possède une attribution vérifiable avant publication.
 
 - [ ] **Étape 2 : Documenter les réécritures**
 
