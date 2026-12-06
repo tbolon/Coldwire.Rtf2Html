@@ -102,4 +102,14 @@ public sealed class RtfLexerTests
 
         Assert.True(unknown.SourceOffset >= Encoding.UTF8.GetByteCount(@"{\rtf1\ansi caf"));
     }
+
+    [Fact]
+    public void RtfLexer_NumericOverflowUsesTypedLimitException()
+    {
+        var source = new RtfSource(@"{\rtf1\ansi\u999999999999999999}");
+        var lexer = new RtfLexer(source);
+
+        Assert.Throws<RtfLimitException>(
+            () => lexer.ReadAll().ToArray());
+    }
 }

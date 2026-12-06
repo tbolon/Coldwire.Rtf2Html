@@ -104,6 +104,31 @@ internal static class RtfParser
         var visibleText = new StringBuilder();
         var unicodeFallbackCount = 1;
         var unicodeFallback = 0;
+        var textEncoding = Encoding.GetEncoding("iso-8859-1");
+        var pendingHexBytes = new List<byte>();
+
+        void FlushPendingHexBytes(int? sourceOffset)
+        {
+            if (pendingHexBytes.Count == 0)
+            {
+                return;
+            }
+
+            var decoded = textEncoding.GetString(pendingHexBytes.ToArray());
+            pendingHexBytes.Clear();
+            visibleText.Append(decoded);
+
+            if (decoded.Contains('\uFFFD'))
+            {
+                AddDiagnostic(
+                    RtfDiagnosticSeverity.Error,
+                    RtfDiagnosticCode.TextDegradation,
+                    "Séquence hexadécimale invalide ou incomplète.",
+                    "La séquence est remplacée par U+FFFD.",
+                    RtfDiagnosticConstruction.ControlSymbol,
+                    sourceOffset);
+            }
+        }
 
         foreach (var token in lexer.ReadAll())
         {
@@ -112,6 +137,7 @@ internal static class RtfParser
             switch (token)
             {
                 case RtfGroupStartToken:
+                    FlushPendingHexBytes(token.SourceOffset);
                     if (stack.Count > TemporaryDepthLimit)
                     {
                         throw new RtfLimitException("La limite temporaire de 256 niveaux de groupes a été dépassée.");
@@ -127,6 +153,7 @@ internal static class RtfParser
                     break;
 
                 case RtfGroupEndToken:
+                    FlushPendingHexBytes(token.SourceOffset);
                     if (stack.Count > 1)
                     {
                         stack.Pop();
@@ -134,6 +161,7 @@ internal static class RtfParser
                     break;
 
                 case RtfControlWordToken controlWord:
+                    FlushPendingHexBytes(controlWord.SourceOffset);
                     group.Tokens.Add(controlWord);
 
                     if (string.Equals(controlWord.Name, "fonttbl", StringComparison.OrdinalIgnoreCase))
@@ -169,6 +197,10 @@ internal static class RtfParser
                             source.Reader is RtfStreamReader streamReader)
                         {
                             streamReader.Encoding = encoding;
+                        }
+                        if (encoding is not null)
+                        {
+                            textEncoding = encoding;
                         }
                         else
                         {
@@ -235,6 +267,10 @@ internal static class RtfParser
                     break;
 
                 case RtfControlSymbolToken controlSymbol:
+                    if (controlSymbol.Symbol != '\'')
+                    {
+                        FlushPendingHexBytes(controlSymbol.SourceOffset);
+                    }
                     group.Tokens.Add(controlSymbol);
 
                     if (controlSymbol.Symbol == '\'' &&
@@ -256,7 +292,7 @@ internal static class RtfParser
 
                     if (controlSymbol.HexValue.HasValue && !IsIgnored(group))
                     {
-                        visibleText.Append((char)controlSymbol.HexValue.Value);
+                        pendingHexBytes.Add((byte)controlSymbol.HexValue.Value);
                     }
                     break;
 
@@ -272,6 +308,7 @@ internal static class RtfParser
                     break;
 
                 case RtfTextToken text:
+                    FlushPendingHexBytes(text.SourceOffset);
                     group.Tokens.Add(text);
                     if (IsIgnored(group))
                     {
@@ -332,6 +369,8 @@ internal static class RtfParser
                     break;
             }
         }
+
+        FlushPendingHexBytes(null);
 
         if (source.Reader is RtfStreamReader diagnosticStreamReader)
         {

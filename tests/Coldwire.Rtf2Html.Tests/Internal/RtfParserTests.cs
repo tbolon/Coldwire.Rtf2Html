@@ -195,4 +195,38 @@ public sealed class RtfParserTests
             diagnostic.Construction == RtfDiagnosticConstruction.CodePage);
         Assert.Equal("caf", document.VisibleText);
     }
+
+    [Fact]
+    public void RtfParser_SupportedCodePageOnTextReaderDoesNotAddUnknownCodePage()
+    {
+        using var reader = new StringReader(@"{\rtf1\ansi\ansicpg65001 caf}");
+        var document = RtfParser.Parse(new RtfSource(reader));
+
+        Assert.Equal("caf", document.VisibleText);
+        Assert.DoesNotContain(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnknownCodePage);
+    }
+
+    [Fact]
+    public void RtfParser_HexUtf8SequenceProducesCharacter()
+    {
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\ansicpg65001\'e2\'82\'ac}"));
+
+        Assert.Equal("€", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_StrictTextDegradationThrowsAtIncompleteUtf8Eof()
+    {
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 caf");
+        var incomplete = bytes.Concat(new byte[] { 0xe2, 0x82 }).Concat(Encoding.ASCII.GetBytes("}")).ToArray();
+        using var stream = new MemoryStream(incomplete);
+        var strictCodes = new HashSet<RtfDiagnosticCode>
+        {
+            RtfDiagnosticCode.TextDegradation,
+        };
+
+        Assert.Throws<RtfStrictModeException>(
+            () => RtfParser.Parse(new RtfSource(stream), strictCodes));
+    }
 }

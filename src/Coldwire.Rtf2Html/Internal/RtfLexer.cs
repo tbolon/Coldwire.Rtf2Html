@@ -136,7 +136,10 @@ internal sealed class RtfLexer
 
             if (digits.Length > 0)
             {
-                var parsed = int.Parse(digits.ToString(), System.Globalization.CultureInfo.InvariantCulture);
+                if (!int.TryParse(digits.ToString(), out var parsed))
+                {
+                    throw new RtfLimitException("Valeur numérique RTF trop grande.");
+                }
                 value = negative ? -parsed : parsed;
             }
 
