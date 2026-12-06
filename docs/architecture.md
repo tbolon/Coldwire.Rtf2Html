@@ -76,7 +76,7 @@ Le sous-module RtfPipe précédemment internalisé dans `QuestPDFExtensions` poi
 
 Cette information est conservée comme piste de traçabilité ; elle ne vaut pas validation complète de provenance.
 
-TODO : rattacher cette révision à la version amont, inventorier les modifications locales et vérifier chaque notice requise.
+Cette piste est vérifiée en partie dans [docs/provenance/rtfpipe-inventory.md](provenance/rtfpipe-inventory.md), [docs/provenance/local-modifications.md](provenance/local-modifications.md) et [docs/provenance/third-party-notices.md](provenance/third-party-notices.md). Toute extraction ultérieure reste soumise à une comparaison exacte avec la révision réellement copiée.
 
 ## Compatibilité
 
