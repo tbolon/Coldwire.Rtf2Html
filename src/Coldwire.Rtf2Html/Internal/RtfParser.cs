@@ -162,11 +162,11 @@ internal static class RtfParser
 
                     if ((string.Equals(controlWord.Name, "ansicpg", StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(controlWord.Name, "cpg", StringComparison.OrdinalIgnoreCase)) &&
-                        controlWord.Value.HasValue &&
-                        source.Reader is RtfStreamReader streamReader)
+                        controlWord.Value.HasValue)
                     {
                         var encoding = TryGetEncoding(controlWord.Value.Value);
-                        if (encoding is not null)
+                        if (encoding is not null &&
+                            source.Reader is RtfStreamReader streamReader)
                         {
                             streamReader.Encoding = encoding;
                         }
@@ -180,6 +180,19 @@ internal static class RtfParser
                                 RtfDiagnosticConstruction.CodePage,
                                 controlWord.SourceOffset);
                         }
+                    }
+
+                    if (string.Equals(controlWord.Name, "bin", StringComparison.OrdinalIgnoreCase) &&
+                        controlWord.Value.HasValue &&
+                        controlWord.Value.Value < 0)
+                    {
+                        AddDiagnostic(
+                            RtfDiagnosticSeverity.Error,
+                            RtfDiagnosticCode.TextDegradation,
+                            "Longueur de payload RTF négative.",
+                            "Le contrôle est ignoré.",
+                            RtfDiagnosticConstruction.Binary,
+                            controlWord.SourceOffset);
                     }
 
                     if (string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase) &&
@@ -224,6 +237,18 @@ internal static class RtfParser
                 case RtfControlSymbolToken controlSymbol:
                     group.Tokens.Add(controlSymbol);
 
+                    if (controlSymbol.Symbol == '\'' &&
+                        !controlSymbol.HexValue.HasValue)
+                    {
+                        AddDiagnostic(
+                            RtfDiagnosticSeverity.Error,
+                            RtfDiagnosticCode.TextDegradation,
+                            "Séquence hexadécimale RTF invalide ou tronquée.",
+                            "La séquence est ignorée.",
+                            RtfDiagnosticConstruction.ControlSymbol,
+                            controlSymbol.SourceOffset);
+                    }
+
                     if (controlSymbol.Symbol == '*')
                     {
                         group.IsIgnored = true;
@@ -261,8 +286,64 @@ internal static class RtfParser
                         unicodeFallback = 0;
                     }
 
-                    visibleText.Append(textValue);
+                    var textBuilder = new StringBuilder(textValue.Length);
+                    for (var index = 0; index < textValue.Length; index++)
+                    {
+                        var character = textValue[index];
+                        if (char.IsHighSurrogate(character))
+                        {
+                            if (index + 1 < textValue.Length &&
+                                char.IsLowSurrogate(textValue[index + 1]))
+                            {
+                                textBuilder.Append(character);
+                                textBuilder.Append(textValue[index + 1]);
+                                index++;
+                            }
+                            else
+                            {
+                                textBuilder.Append('\uFFFD');
+                                AddDiagnostic(
+                                    RtfDiagnosticSeverity.Error,
+                                    RtfDiagnosticCode.TextDegradation,
+                                    "Surrogate Unicode isolé dans le texte.",
+                                    "Le surrogate est remplacé par U+FFFD.",
+                                    RtfDiagnosticConstruction.Text,
+                                    text.SourceOffset);
+                            }
+                        }
+                        else if (char.IsLowSurrogate(character))
+                        {
+                            textBuilder.Append('\uFFFD');
+                            AddDiagnostic(
+                                RtfDiagnosticSeverity.Error,
+                                RtfDiagnosticCode.TextDegradation,
+                                "Surrogate Unicode isolé dans le texte.",
+                                "Le surrogate est remplacé par U+FFFD.",
+                                RtfDiagnosticConstruction.Text,
+                                text.SourceOffset);
+                        }
+                        else
+                        {
+                            textBuilder.Append(character);
+                        }
+                    }
+
+                    visibleText.Append(textBuilder);
                     break;
+            }
+        }
+
+        if (source.Reader is RtfStreamReader diagnosticStreamReader)
+        {
+            foreach (var diagnostic in diagnosticStreamReader.Diagnostics)
+            {
+                AddDiagnostic(
+                    diagnostic.Severity ?? RtfDiagnosticSeverity.Error,
+                    diagnostic.Code ?? RtfDiagnosticCode.TextDegradation,
+                    diagnostic.Message,
+                    diagnostic.Action,
+                    diagnostic.Construction ?? RtfDiagnosticConstruction.Stream,
+                    diagnostic.SourceOffset);
             }
         }
 

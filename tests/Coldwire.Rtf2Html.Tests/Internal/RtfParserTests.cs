@@ -130,4 +130,69 @@ public sealed class RtfParserTests
             diagnostic.Severity == RtfDiagnosticSeverity.Error &&
             diagnostic.Construction == RtfDiagnosticConstruction.Group);
     }
+
+    [Fact]
+    public void RtfParser_InvalidHexEscapeUsesTextDegradation()
+    {
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\'GG}"));
+
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Error &&
+            diagnostic.Construction == RtfDiagnosticConstruction.ControlSymbol);
+    }
+
+    [Fact]
+    public void RtfParser_NegativeBinaryLengthUsesTextDegradation()
+    {
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\bin-1 abc}"));
+
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Error &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Binary);
+    }
+
+    [Fact]
+    public void RtfParser_IsolatedTextSurrogateUsesTextDegradation()
+    {
+        var source = "{\\rtf1\\ansi " + '\uD800' + "Fin}";
+        var document = RtfParser.Parse(new RtfSource(source));
+
+        Assert.Equal("\uFFFDFin", document.VisibleText);
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Text);
+    }
+
+    [Fact]
+    public void RtfParser_IncompleteUtf8AtEofUsesTextDegradation()
+    {
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi caf");
+        var incomplete = bytes
+            .Concat(new byte[] { 0xe2, 0x82 })
+            .Concat(Encoding.ASCII.GetBytes("}"))
+            .ToArray();
+        using var stream = new MemoryStream(incomplete);
+
+        var document = RtfParser.Parse(new RtfSource(stream));
+
+        Assert.Equal("caf\uFFFD", document.VisibleText);
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Stream);
+    }
+
+    [Fact]
+    public void RtfParser_UnknownCodePageOnTextReaderUsesUnknownCodePage()
+    {
+        using var reader = new StringReader(@"{\rtf1\ansi\ansicpg9999 caf}");
+        var document = RtfParser.Parse(new RtfSource(reader));
+
+        Assert.Contains(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.UnknownCodePage &&
+            diagnostic.Severity == RtfDiagnosticSeverity.Warning &&
+            diagnostic.Construction == RtfDiagnosticConstruction.CodePage);
+        Assert.Equal("caf", document.VisibleText);
+    }
 }
