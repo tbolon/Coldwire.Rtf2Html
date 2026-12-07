@@ -8,6 +8,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
     private readonly StringBuilder _fragment = new();
     private readonly List<HtmlDiagnostic> _diagnostics = new();
     private readonly Stack<string> _openTags = new();
+    private readonly Stack<bool> _linkStates = new();
     private bool _documentStarted;
 
     internal DirectHtmlFragmentWriter(TextWriter output)
@@ -146,6 +147,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
     {
         if (!HtmlUriValidator.TryValidate(uri, out var normalized))
         {
+            _linkStates.Push(false);
             AddDiagnostic(
                 HtmlDiagnosticSeverity.Warning,
                 HtmlDiagnosticCode.UnsafeUri,
@@ -155,6 +157,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             return;
         }
 
+        _linkStates.Push(true);
         var attribute = HtmlEncoders.EncodeAttribute(normalized ?? string.Empty, out _);
         PushTag("a");
         WriteLiteral("<a href=\"" + attribute + "\">");
@@ -162,7 +165,22 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
 
     public void WriteLinkEnd()
     {
-        PopTag("a");
+        if (_linkStates.Count == 0)
+        {
+            AddDiagnostic(
+                HtmlDiagnosticSeverity.Error,
+                HtmlDiagnosticCode.MalformedSemanticTree,
+                "Fin de lien inattendue.",
+                "La fin de lien est ignorée.",
+                HtmlDiagnosticConstruction.SemanticTree);
+            return;
+        }
+
+        var isRendered = _linkStates.Pop();
+        if (isRendered)
+        {
+            PopTag("a");
+        }
     }
 
     public void WriteListStart(bool isOrdered)
@@ -295,7 +313,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             return;
         }
 
-        var current = _openTags.Pop();
+        var current = _openTags.Peek();
         if (!string.Equals(current, tag, StringComparison.Ordinal))
         {
             AddDiagnostic(
@@ -307,6 +325,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             return;
         }
 
+        _openTags.Pop();
         WriteLiteral("</" + tag + ">");
     }
 
