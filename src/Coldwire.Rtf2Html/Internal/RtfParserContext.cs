@@ -35,6 +35,7 @@ internal sealed class RtfParserContext
     internal List<byte> PendingHexBytes { get; } = new List<byte>();
 
     private bool _finalized;
+    private RtfDocument? _document;
 
     internal RtfDocument Document
     {
@@ -45,7 +46,7 @@ internal sealed class RtfParserContext
                 FinalizeDocument();
             }
 
-            return new RtfDocument(Diagnostics, VisibleText.ToString());
+            return _document ??= new RtfDocument(Diagnostics, VisibleText.ToString());
         }
     }
 
@@ -321,8 +322,13 @@ internal sealed class RtfParserContext
         }
     }
 
-    private void FinalizeDocument()
+    internal void FinalizeDocument()
     {
+        if (_finalized)
+        {
+            return;
+        }
+
         FlushPendingHexBytes(null);
         FlushPendingUnicode(null);
 
@@ -340,6 +346,10 @@ internal sealed class RtfParserContext
         }
 
         _finalized = true;
+        _document = new RtfDocument(Diagnostics, VisibleText.ToString());
+        VisibleText.Clear();
+        Diagnostics.Clear();
+        Scopes.Clear();
     }
 
 

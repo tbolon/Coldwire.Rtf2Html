@@ -16,9 +16,11 @@ namespace Coldwire.Rtf2Html.Internal;
 /// </remarks>
 internal sealed class RtfLexer
 {
+    private const long TemporaryCharacterLimit = 16L * 1024L * 1024L;
     private readonly TextReader _reader;
     private int _sourceOffset;
     private int _tokenCount;
+    private long _charactersRead;
 
     /// <summary>
     /// Initialise le lexer avec une source RTF normalisée.
@@ -156,6 +158,11 @@ internal sealed class RtfLexer
                 control.Value.HasValue &&
                 control.Value.Value >= 0)
             {
+                if (control.Value.Value > TemporaryCharacterLimit)
+                {
+                    throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
+                }
+
                 var data = ReadBinary(control.Value.Value);
                 yield return new RtfBinaryToken(data, control.SourceOffset);
             }
@@ -262,6 +269,14 @@ internal sealed class RtfLexer
         if (character >= 0)
         {
             _sourceOffset++;
+            if (_reader is not RtfStreamReader)
+            {
+                _charactersRead++;
+                if (_charactersRead > TemporaryCharacterLimit)
+                {
+                    throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
+                }
+            }
         }
         return character;
     }

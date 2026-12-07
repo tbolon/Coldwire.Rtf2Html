@@ -98,6 +98,26 @@ public sealed class RtfParserArchitectureTests
         Assert.True(context.IsCurrentScopeIgnored);
     }
 
+    [Fact]
+    public void RtfDocumentAndContextDoNotExposeAstStructures()
+    {
+        Assert.DoesNotContain(
+            typeof(RtfDocument).GetProperties(),
+            property => property.Name is "RootGroups");
+
+        Assert.DoesNotContain(
+            typeof(RtfParserContext).Assembly.GetTypes(),
+            type => type.Name == "RtfGroup");
+
+        var context = new RtfParserContext(
+            new RtfSource(@"{\rtf1\ansi Bonjour}"),
+            new HashSet<RtfDiagnosticCode>());
+        context.FinalizeDocument();
+
+        var first = context.Document;
+        Assert.Same(first, context.Document);
+    }
+
     private sealed class RtfTestHandler : IRtfTokenHandler
     {
         public void Handle(RtfParserContext context, RtfToken token)

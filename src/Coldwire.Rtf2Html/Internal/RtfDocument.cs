@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Coldwire.Rtf2Html.Internal;
 
 /// <summary>
@@ -14,7 +18,7 @@ internal sealed class RtfDocument
         IReadOnlyList<RtfDiagnostic> diagnostics,
         string visibleText)
     {
-        Diagnostics = diagnostics;
+        Diagnostics = diagnostics?.ToArray() ?? throw new ArgumentNullException(nameof(diagnostics));
         VisibleText = visibleText;
     }
 

@@ -5,6 +5,22 @@ namespace Coldwire.Rtf2Html.Internal;
 public sealed class RtfLimitsTests
 {
     [Fact]
+    public void RtfLimitException_StreamAndTokenLimitsRemainTyped()
+    {
+        Assert.Throws<RtfLimitException>(() =>
+            RtfParser.Parse(new RtfSource(
+                new MemoryStream(new byte[(16 * 1024 * 1024) + 1]))));
+        Assert.Throws<RtfLimitException>(() =>
+            RtfParser.Parse(new RtfSource(
+                new string('{', 257) + new string('}', 257))));
+        Assert.Throws<RtfLimitException>(() =>
+            _ = new RtfLexer(new RtfSource(
+                string.Concat(Enumerable.Repeat("{}", 500001))))
+                .ReadAll()
+                .ToArray());
+    }
+
+    [Fact]
     public void RtfParser_StreamOverTemporarySizeLimitThrowsLimitException()
     {
         var stream = new MemoryStream(new byte[(16 * 1024 * 1024) + 1]);

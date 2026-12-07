@@ -167,6 +167,10 @@ internal sealed class RtfStreamReader : TextReader
         {
             throw new ArgumentOutOfRangeException(nameof(count));
         }
+        if (count > TemporarySizeLimit)
+        {
+            throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
+        }
 
         ResetDecoderAtBoundary();
         _decoderHasPendingBytes = false;
@@ -452,6 +456,7 @@ internal sealed class RtfStreamReader : TextReader
         {
             _characters.Clear();
             _rawBytes.Clear();
+            _diagnostics.Clear();
         }
 
         base.Dispose(disposing);

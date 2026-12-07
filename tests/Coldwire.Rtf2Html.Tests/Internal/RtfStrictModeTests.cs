@@ -6,6 +6,51 @@ namespace Coldwire.Rtf2Html.Internal;
 public sealed class RtfStrictModeTests
 {
     [Fact]
+    public void RtfParser_StrictTextDegradationThrowsForSurrogate()
+    {
+        var strictCodes = new HashSet<RtfDiagnosticCode>
+        {
+            RtfDiagnosticCode.TextDegradation,
+        };
+
+        Assert.Throws<RtfStrictModeException>(() =>
+            RtfParser.Parse(
+                new RtfSource(@"{\rtf1\ansi\u55296?}"),
+                strictCodes));
+    }
+
+    [Fact]
+    public void RtfParser_NonSelectedStrictCodeKeepsUnbalancedGroupRecovery()
+    {
+        var strictCodes = new HashSet<RtfDiagnosticCode>
+        {
+            RtfDiagnosticCode.UnknownCodePage,
+        };
+
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi Bonjour"),
+            strictCodes);
+
+        Assert.Equal("Bonjour", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_StrictUnbalancedGroupThrowsOnce()
+    {
+        var strictCodes = new HashSet<RtfDiagnosticCode>
+        {
+            RtfDiagnosticCode.UnbalancedGroup,
+        };
+
+        var exception = Assert.Throws<RtfStrictModeException>(() =>
+            RtfParser.Parse(
+                new RtfSource(@"{\rtf1\ansi Bonjour"),
+                strictCodes));
+
+        Assert.Equal(RtfDiagnosticCode.UnbalancedGroup, exception.Diagnostic.Code);
+    }
+
+    [Fact]
     public void RtfParser_StrictTextDegradationThrows()
     {
         var strictCodes = new HashSet<RtfDiagnosticCode>

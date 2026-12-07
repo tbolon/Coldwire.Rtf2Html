@@ -63,6 +63,7 @@ internal static class RtfParser
         {
             registry.Resolve(token).Handle(context, token);
         }
+        context.FinalizeDocument();
         return context.Document;
     }
 }
