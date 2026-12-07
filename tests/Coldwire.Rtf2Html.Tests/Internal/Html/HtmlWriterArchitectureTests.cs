@@ -91,7 +91,7 @@ public sealed class HtmlWriterArchitectureTests
             "src",
             "Coldwire.Rtf2Html",
             "bin",
-            "Release",
+            new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name,
             "net8.0",
             "Coldwire.Rtf2Html.xml");
 
