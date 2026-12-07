@@ -104,4 +104,20 @@ public sealed class AssemblyTests
             diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
             diagnostic.Construction == RtfDiagnosticConstruction.Stream);
     }
+
+    [Fact]
+    public void RtfStreamReader_IncompleteUtf8LeadByteDoesNotConsumeStructuralSyntax()
+    {
+        var bytes = Encoding.UTF8.GetBytes(@"{\rtf1 ");
+        var suffix = Encoding.ASCII.GetBytes(@"\ansi}");
+        using var stream = new MemoryStream(bytes.Concat(new byte[] { 0xe2 }).Concat(suffix).ToArray());
+        using var reader = new RtfStreamReader(stream, bufferSize: 1);
+        reader.Encoding = Encoding.UTF8;
+
+        var text = reader.ReadToEnd();
+
+        Assert.Equal("{\\rtf1 �\\ansi}", text);
+        Assert.Contains(reader.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation);
+    }
 }

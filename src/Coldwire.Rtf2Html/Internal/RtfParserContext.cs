@@ -13,13 +13,12 @@ internal sealed class RtfParserContext
 
     internal RtfParserContext(RtfSource source, ISet<RtfDiagnosticCode> strictCodes)
     {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _strictCodes = strictCodes ?? throw new ArgumentNullException(nameof(strictCodes));
 
         Scopes = new Stack<RtfScopeFrame>();
         Scopes.Push(new RtfScopeFrame(null));
-        TextEncoding = CreateStrictEncoding(Encoding.GetEncoding(1252));
+        TextEncoding = RtfEncoding.Windows1252;
     }
 
     internal RtfSource Source { get; }
@@ -116,11 +115,11 @@ internal sealed class RtfParserContext
     {
         if (codePage == 1252)
         {
-            return CreateStrictEncoding(Encoding.GetEncoding(1252));
+            return RtfEncoding.Windows1252;
         }
         if (codePage == 65001)
         {
-            return CreateStrictEncoding(Encoding.UTF8);
+            return RtfEncoding.StrictUtf8;
         }
         return null;
     }
@@ -207,13 +206,6 @@ internal sealed class RtfParserContext
         _finalized = true;
     }
 
-    private static Encoding CreateStrictEncoding(Encoding encoding)
-    {
-        return Encoding.GetEncoding(
-            encoding.CodePage,
-            EncoderFallback.ExceptionFallback,
-            DecoderFallback.ExceptionFallback);
-    }
 
     internal void PushScope()
     {

@@ -26,6 +26,7 @@ internal sealed class RtfStreamReader : TextReader
     private Encoding _encoding;
     private bool _started;
     private bool _endOfStream;
+    private bool _decoderHasPendingBytes;
     private long _bytesRead;
     private int _sourceOffset;
     private readonly List<RtfDiagnostic> _diagnostics = new();
@@ -40,7 +41,6 @@ internal sealed class RtfStreamReader : TextReader
     /// <exception cref="RtfLimitException">Un flux seekable dépasse la limite temporaire de 16 Mo.</exception>
     public RtfStreamReader(Stream stream, int bufferSize = 4096)
     {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
@@ -53,7 +53,7 @@ internal sealed class RtfStreamReader : TextReader
 
         _stream = stream;
         _readBuffer = new byte[bufferSize];
-        _encoding = CreateStrictEncoding(Encoding.GetEncoding(1252));
+        _encoding = RtfEncoding.Windows1252;
         _decoder = _encoding.GetDecoder();
 
         if (_stream.CanSeek)
@@ -83,13 +83,14 @@ internal sealed class RtfStreamReader : TextReader
                 throw new ArgumentNullException(nameof(value));
             }
 
-            var nextEncoding = CreateStrictEncoding(value);
+            var nextEncoding = RtfEncoding.CreateStrict(value);
             if (_encoding.CodePage == nextEncoding.CodePage)
             {
                 return;
             }
 
-            FlushDecoderAtBoundary();
+            ResetDecoderAtBoundary();
+            _decoderHasPendingBytes = false;
             _encoding = nextEncoding;
             _decoder = _encoding.GetDecoder();
         }
@@ -167,7 +168,8 @@ internal sealed class RtfStreamReader : TextReader
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
-        FlushDecoderAtBoundary();
+        ResetDecoderAtBoundary();
+        _decoderHasPendingBytes = false;
         _decoder = _encoding.GetDecoder();
 
         while (_rawBytes.Count < count && !_endOfStream)
@@ -222,6 +224,13 @@ internal sealed class RtfStreamReader : TextReader
                 continue;
             }
 
+            var nextByte = _rawBytes.Peek();
+            if (_decoderHasPendingBytes &&
+                nextByte is (byte)'{' or (byte)'}' or (byte)'\\')
+            {
+                FlushDecoderAtBoundary();
+            }
+
             var singleByte = new[] { _rawBytes.Dequeue() };
             _sourceOffset++;
             var charBuffer = new char[2];
@@ -240,9 +249,10 @@ internal sealed class RtfStreamReader : TextReader
                     out charsUsed,
                     out _);
             }
-            catch (DecoderFallbackException)
+            catch (ArgumentException)
             {
                 _decoder = _encoding.GetDecoder();
+                _decoderHasPendingBytes = false;
                 charsUsed = 1;
                 charBuffer[0] = '\uFFFD';
                 AddFallbackDiagnostic(
@@ -252,6 +262,7 @@ internal sealed class RtfStreamReader : TextReader
 
             if (charsUsed > 0)
             {
+                _decoderHasPendingBytes = false;
                 for (var index = 0; index < charsUsed; index++)
                 {
                     var character = charBuffer[index];
@@ -262,11 +273,22 @@ internal sealed class RtfStreamReader : TextReader
                     _characters.Enqueue(character);
                 }
             }
+            else
+            {
+                _decoderHasPendingBytes = true;
+            }
         }
     }
 
     private void FlushDecoder()
     {
+        if (_encoding.CodePage == 1252)
+        {
+            _decoder = _encoding.GetDecoder();
+            _decoderHasPendingBytes = false;
+            return;
+        }
+
         var charBuffer = new char[2];
         var charsUsed = 0;
         try
@@ -283,8 +305,9 @@ internal sealed class RtfStreamReader : TextReader
                 out charsUsed,
                 out _);
         }
-        catch (DecoderFallbackException)
+        catch (ArgumentException)
         {
+            _decoderHasPendingBytes = false;
             charsUsed = 1;
             charBuffer[0] = '\uFFFD';
             AddFallbackDiagnostic(
@@ -301,6 +324,11 @@ internal sealed class RtfStreamReader : TextReader
         {
             _characters.Enqueue(charBuffer[index]);
         }
+    }
+
+    private void ResetDecoderAtBoundary()
+    {
+        _decoder = _encoding.GetDecoder();
     }
 
     private void FlushDecoderAtBoundary()
@@ -321,8 +349,9 @@ internal sealed class RtfStreamReader : TextReader
                 out charsUsed,
                 out _);
         }
-        catch (DecoderFallbackException)
+        catch (ArgumentException)
         {
+            _decoderHasPendingBytes = false;
             charsUsed = 1;
             charBuffer[0] = '\uFFFD';
             AddFallbackDiagnostic(
@@ -334,6 +363,9 @@ internal sealed class RtfStreamReader : TextReader
         {
             _characters.Enqueue(charBuffer[index]);
         }
+
+        _decoder = _encoding.GetDecoder();
+        _decoderHasPendingBytes = false;
     }
 
     private void AddFallbackDiagnostic(string message, string action)
@@ -347,13 +379,6 @@ internal sealed class RtfStreamReader : TextReader
             _sourceOffset));
     }
 
-    private static Encoding CreateStrictEncoding(Encoding encoding)
-    {
-        return Encoding.GetEncoding(
-            encoding.CodePage,
-            EncoderFallback.ExceptionFallback,
-            DecoderFallback.ExceptionFallback);
-    }
 
     /// <summary>
     /// Lit un nouveau bloc depuis le flux et vérifie la limite temporaire.
