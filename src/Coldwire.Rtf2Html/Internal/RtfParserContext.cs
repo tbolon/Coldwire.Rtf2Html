@@ -18,10 +18,18 @@ internal sealed class RtfParserContext
 
         Scopes = new Stack<RtfScopeFrame>();
         Scopes.Push(new RtfScopeFrame(null));
+
+        Root = new RtfGroup(null!);
+        Groups = new Stack<RtfGroup>();
+        Groups.Push(Root);
+        TextEncoding = CreateStrictEncoding(Encoding.GetEncoding("iso-8859-1"));
     }
 
     internal RtfSource Source { get; }
     internal Stack<RtfScopeFrame> Scopes { get; }
+    internal RtfGroup Root { get; }
+    internal Stack<RtfGroup> Groups { get; }
+    internal Encoding TextEncoding { get; set; }
     internal StringBuilder VisibleText { get; } = new StringBuilder();
     internal List<RtfDiagnostic> Diagnostics { get; } = new List<RtfDiagnostic>();
 
@@ -31,11 +39,23 @@ internal sealed class RtfParserContext
     internal int? PendingHighSurrogateOffset { get; set; }
     internal List<byte> PendingHexBytes { get; } = new List<byte>();
 
-    internal RtfDocument Document =>
-        new RtfDocument(
-            Array.Empty<RtfGroup>(),
-            Diagnostics,
-            VisibleText.ToString());
+    private bool _finalized;
+
+    internal RtfDocument Document
+    {
+        get
+        {
+            if (!_finalized)
+            {
+                FinalizeDocument();
+            }
+
+            return new RtfDocument(
+                Root.Groups,
+                Diagnostics,
+                VisibleText.ToString());
+        }
+    }
 
     internal RtfDiagnostic AddDiagnostic(
         RtfDiagnosticSeverity severity,
@@ -61,6 +81,108 @@ internal sealed class RtfParserContext
         }
 
         return diagnostic;
+    }
+
+    internal void FlushPendingHexBytes(int? sourceOffset)
+    {
+        if (PendingHexBytes.Count == 0)
+        {
+            return;
+        }
+
+        string decoded;
+        try
+        {
+            decoded = TextEncoding.GetString(PendingHexBytes.ToArray());
+        }
+        catch (DecoderFallbackException)
+        {
+            decoded = "\uFFFD";
+            AddDiagnostic(
+                RtfDiagnosticSeverity.Error,
+                RtfDiagnosticCode.TextDegradation,
+                "Séquence hexadécimale invalide ou incomplète.",
+                "La séquence est remplacée par U+FFFD.",
+                RtfDiagnosticConstruction.ControlSymbol,
+                sourceOffset);
+        }
+
+        PendingHexBytes.Clear();
+        VisibleText.Append(decoded);
+    }
+
+    internal void AddIsolatedHighSurrogateDiagnostic(int? sourceOffset)
+    {
+        if (!PendingHighSurrogate.HasValue)
+        {
+            return;
+        }
+
+        AddDiagnostic(
+            RtfDiagnosticSeverity.Error,
+            RtfDiagnosticCode.TextDegradation,
+            "Surrogate Unicode isolé dans la séquence \\u.",
+            "Le surrogate est remplacé par U+FFFD.",
+            RtfDiagnosticConstruction.Unicode,
+            PendingHighSurrogateOffset ?? sourceOffset);
+        PendingHighSurrogate = null;
+        PendingHighSurrogateOffset = null;
+    }
+
+    internal void DrainStreamDiagnostics()
+    {
+        if (Source.Reader is not RtfStreamReader streamReader)
+        {
+            return;
+        }
+
+        foreach (var diagnostic in streamReader.DrainDiagnostics())
+        {
+            AddDiagnostic(
+                diagnostic.Severity,
+                diagnostic.Code,
+                diagnostic.Message,
+                diagnostic.Action,
+                diagnostic.Construction,
+                diagnostic.SourceOffset);
+        }
+    }
+
+    private void FinalizeDocument()
+    {
+        FlushPendingHexBytes(null);
+        AddIsolatedHighSurrogateDiagnostic(null);
+
+        DrainStreamDiagnostics();
+
+        var unbalanced = 0;
+        var copy = new Stack<RtfGroup>(Groups);
+        while (copy.Count > 1)
+        {
+            unbalanced++;
+            copy.Pop();
+        }
+
+        if (unbalanced > 0)
+        {
+            AddDiagnostic(
+                RtfDiagnosticSeverity.Error,
+                RtfDiagnosticCode.UnbalancedGroup,
+                "Le document RTF contient un groupe non fermé.",
+                "Les données récupérables ont été conservées.",
+                RtfDiagnosticConstruction.Group,
+                null);
+        }
+
+        _finalized = true;
+    }
+
+    private static Encoding CreateStrictEncoding(Encoding encoding)
+    {
+        return Encoding.GetEncoding(
+            encoding.CodePage,
+            EncoderFallback.ExceptionFallback,
+            DecoderFallback.ExceptionFallback);
     }
 
     internal void PushScope()
