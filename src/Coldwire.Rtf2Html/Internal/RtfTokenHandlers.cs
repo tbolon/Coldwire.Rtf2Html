@@ -13,21 +13,12 @@ internal sealed class RtfGroupStartHandler : IRtfTokenHandler
         context.FlushPendingHexBytes(groupStart.SourceOffset);
         context.AddIsolatedHighSurrogateDiagnostic(groupStart.SourceOffset);
 
-        if (context.Groups.Count > 256)
+        if (context.Scopes.Count > 256)
         {
             throw new RtfLimitException("La limite temporaire de 256 niveaux de groupes a été dépassée.");
         }
 
-        var parent = context.Groups.Peek();
-        var child = new RtfGroup(parent);
-        if (RtfTokenHandlerHelpers.IsIgnored(context, parent))
-        {
-            child.IsIgnored = true;
-        }
-        parent.Groups.Add(child);
-        context.Groups.Push(child);
         context.PushScope();
-        context.Scopes.Peek().IsIgnored = RtfTokenHandlerHelpers.IsIgnored(context, child);
     }
 }
 
@@ -40,10 +31,6 @@ internal sealed class RtfGroupEndHandler : IRtfTokenHandler
         context.FlushPendingHexBytes(groupEnd.SourceOffset);
         context.AddIsolatedHighSurrogateDiagnostic(groupEnd.SourceOffset);
 
-        if (context.Groups.Count > 1)
-        {
-            context.Groups.Pop();
-        }
         context.PopScope();
     }
 }
@@ -75,9 +62,6 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
         var controlWord = (RtfControlWordToken)token;
         context.FlushPendingHexBytes(controlWord.SourceOffset);
 
-        var group = context.Groups.Peek();
-        group.Tokens.Add(controlWord);
-
         if (!string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase))
         {
             context.AddIsolatedHighSurrogateDiagnostic(controlWord.SourceOffset);
@@ -86,13 +70,11 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
         if (string.Equals(controlWord.Name, "fonttbl", StringComparison.OrdinalIgnoreCase))
         {
             context.Scopes.Peek().IsIgnored = true;
-            group.IsIgnored = true;
         }
 
         if (string.Equals(controlWord.Name, "unknown", StringComparison.OrdinalIgnoreCase))
         {
             context.Scopes.Peek().IsIgnored = true;
-            group.IsIgnored = true;
             context.AddDiagnostic(
                 RtfDiagnosticSeverity.Warning,
                 RtfDiagnosticCode.UnsupportedConstruction,
@@ -179,9 +161,6 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
             context.FlushPendingHexBytes(controlSymbol.SourceOffset);
         }
 
-        var group = context.Groups.Peek();
-        group.Tokens.Add(controlSymbol);
-
         if (controlSymbol.Symbol == '\'' &&
             !controlSymbol.HexValue.HasValue)
         {
@@ -197,11 +176,10 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
         if (controlSymbol.Symbol == '*')
         {
             context.Scopes.Peek().IsIgnored = true;
-            group.IsIgnored = true;
         }
 
         if (controlSymbol.HexValue.HasValue &&
-            !RtfTokenHandlerHelpers.IsIgnored(context, group))
+            !context.IsCurrentScopeIgnored)
         {
             context.PendingHexBytes.Add((byte)controlSymbol.HexValue.Value);
         }
@@ -217,9 +195,7 @@ internal sealed class RtfTextHandler : IRtfTokenHandler
         context.FlushPendingHexBytes(text.SourceOffset);
         context.AddIsolatedHighSurrogateDiagnostic(text.SourceOffset);
 
-        var group = context.Groups.Peek();
-        group.Tokens.Add(text);
-        if (RtfTokenHandlerHelpers.IsIgnored(context, group))
+        if (context.IsCurrentScopeIgnored)
         {
             return;
         }
@@ -272,7 +248,6 @@ internal sealed class RtfBinaryHandler : IRtfTokenHandler
     {
         context.DrainStreamDiagnostics();
         var binary = (RtfBinaryToken)token;
-        context.Groups.Peek().Tokens.Add(binary);
         context.AddDiagnostic(
             RtfDiagnosticSeverity.Warning,
             RtfDiagnosticCode.UnsupportedConstruction,
@@ -285,21 +260,6 @@ internal sealed class RtfBinaryHandler : IRtfTokenHandler
 
 internal static class RtfTokenHandlerHelpers
 {
-    internal static bool IsIgnored(RtfParserContext context, RtfGroup group)
-    {
-        var current = group;
-        while (current != null)
-        {
-            if (current.IsIgnored)
-            {
-                return true;
-            }
-            current = current.Parent;
-        }
-
-        return context.IsCurrentScopeIgnored;
-    }
-
     internal static Encoding? TryGetEncoding(int codePage)
     {
         if (codePage == 1252)
@@ -317,7 +277,7 @@ internal static class RtfTokenHandlerHelpers
     {
         if (!string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase) ||
             !controlWord.Value.HasValue ||
-            IsIgnored(context, context.Groups.Peek()))
+            context.IsCurrentScopeIgnored)
         {
             return;
         }

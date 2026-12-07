@@ -18,17 +18,11 @@ internal sealed class RtfParserContext
 
         Scopes = new Stack<RtfScopeFrame>();
         Scopes.Push(new RtfScopeFrame(null));
-
-        Root = new RtfGroup(null!);
-        Groups = new Stack<RtfGroup>();
-        Groups.Push(Root);
         TextEncoding = CreateStrictEncoding(Encoding.GetEncoding("iso-8859-1"));
     }
 
     internal RtfSource Source { get; }
     internal Stack<RtfScopeFrame> Scopes { get; }
-    internal RtfGroup Root { get; }
-    internal Stack<RtfGroup> Groups { get; }
     internal Encoding TextEncoding { get; set; }
     internal StringBuilder VisibleText { get; } = new StringBuilder();
     internal List<RtfDiagnostic> Diagnostics { get; } = new List<RtfDiagnostic>();
@@ -50,10 +44,7 @@ internal sealed class RtfParserContext
                 FinalizeDocument();
             }
 
-            return new RtfDocument(
-                Root.Groups,
-                Diagnostics,
-                VisibleText.ToString());
+            return new RtfDocument(Diagnostics, VisibleText.ToString());
         }
     }
 
@@ -155,15 +146,7 @@ internal sealed class RtfParserContext
 
         DrainStreamDiagnostics();
 
-        var unbalanced = 0;
-        var copy = new Stack<RtfGroup>(Groups);
-        while (copy.Count > 1)
-        {
-            unbalanced++;
-            copy.Pop();
-        }
-
-        if (unbalanced > 0)
+        if (Scopes.Count > 1)
         {
             AddDiagnostic(
                 RtfDiagnosticSeverity.Error,
