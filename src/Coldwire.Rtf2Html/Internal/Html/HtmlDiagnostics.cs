@@ -34,13 +34,7 @@ internal enum HtmlDiagnosticConstruction
 
 internal sealed class HtmlDiagnostic
 {
-    internal HtmlDiagnostic(
-        HtmlDiagnosticSeverity severity,
-        HtmlDiagnosticCode code,
-        string message,
-        string action,
-        HtmlDiagnosticConstruction construction,
-        int? sourceOffset)
+    internal HtmlDiagnostic(HtmlDiagnosticSeverity severity, HtmlDiagnosticCode code, string message, string action, HtmlDiagnosticConstruction construction, int? sourceOffset)
     {
         Severity = severity;
         Code = code;
@@ -51,10 +45,15 @@ internal sealed class HtmlDiagnostic
     }
 
     internal HtmlDiagnosticSeverity Severity { get; }
+
     internal HtmlDiagnosticCode Code { get; }
+
     internal string Message { get; }
+
     internal string Action { get; }
+
     internal HtmlDiagnosticConstruction Construction { get; }
+
     internal int? SourceOffset { get; }
 }
 
