@@ -166,6 +166,141 @@ internal sealed class RtfParserContext
         PendingHighSurrogateOffset = null;
     }
 
+    internal void AddUnicodeValue(int rawValue, int sourceOffset)
+    {
+        if (IsCurrentScopeIgnored)
+        {
+            return;
+        }
+
+        var normalizedValue = unchecked((short)rawValue);
+        var value = rawValue is >= -32768 and <= 65535
+            ? (int)(ushort)normalizedValue
+            : rawValue;
+
+        if (value >= 0xd800 && value <= 0xdbff)
+        {
+            FlushPendingUnicode(sourceOffset);
+            PendingHighSurrogate = value;
+            PendingHighSurrogateOffset = sourceOffset;
+        }
+        else if (value >= 0xdc00 && value <= 0xdfff)
+        {
+            if (PendingHighSurrogate.HasValue)
+            {
+                var scalar = 0x10000 +
+                    ((PendingHighSurrogate.Value - 0xd800) << 10) +
+                    (value - 0xdc00);
+                VisibleText.Append(char.ConvertFromUtf32(scalar));
+                PendingHighSurrogate = null;
+                PendingHighSurrogateOffset = null;
+            }
+            else
+            {
+                VisibleText.Append('\uFFFD');
+                AddDiagnostic(
+                    RtfDiagnosticSeverity.Error,
+                    RtfDiagnosticCode.TextDegradation,
+                    "Surrogate Unicode isolé dans la séquence \\u.",
+                    "Le surrogate est remplacé par U+FFFD.",
+                    RtfDiagnosticConstruction.Unicode,
+                    sourceOffset);
+            }
+        }
+        else if (IsWithinUnicodeRange(value))
+        {
+            FlushPendingUnicode(sourceOffset);
+            VisibleText.Append(char.ConvertFromUtf32(value));
+        }
+        else
+        {
+            FlushPendingUnicode(sourceOffset);
+            AddDiagnostic(
+                RtfDiagnosticSeverity.Error,
+                RtfDiagnosticCode.TextDegradation,
+                "Valeur Unicode RTF hors limites.",
+                "La valeur n'a pas été ajoutée au texte visible.",
+                RtfDiagnosticConstruction.Unicode,
+                sourceOffset);
+        }
+
+        UnicodeFallback = UnicodeFallbackCount;
+    }
+
+    internal void FlushPendingUnicode(int? sourceOffset)
+    {
+        if (!PendingHighSurrogate.HasValue)
+        {
+            return;
+        }
+
+        VisibleText.Append('\uFFFD');
+        AddIsolatedHighSurrogateDiagnostic(sourceOffset);
+    }
+
+    internal void ConsumeTextFallback(string text, int sourceOffset)
+    {
+        FlushPendingUnicode(sourceOffset);
+
+        var textValue = text;
+        if (UnicodeFallback > 0)
+        {
+            var fallbackCount = UnicodeFallback;
+            if (fallbackCount > 1)
+            {
+                fallbackCount--;
+            }
+
+            fallbackCount = Math.Min(fallbackCount, textValue.Length);
+            textValue = textValue.Substring(fallbackCount);
+            UnicodeFallback = 0;
+        }
+
+        var textBuilder = new StringBuilder(textValue.Length);
+        for (var index = 0; index < textValue.Length; index++)
+        {
+            var character = textValue[index];
+            if (char.IsHighSurrogate(character))
+            {
+                if (index + 1 < textValue.Length &&
+                    char.IsLowSurrogate(textValue[index + 1]))
+                {
+                    textBuilder.Append(character);
+                    textBuilder.Append(textValue[index + 1]);
+                    index++;
+                }
+                else
+                {
+                    textBuilder.Append('\uFFFD');
+                    AddDiagnostic(
+                        RtfDiagnosticSeverity.Error,
+                        RtfDiagnosticCode.TextDegradation,
+                        "Surrogate Unicode isolé dans le texte.",
+                        "Le surrogate est remplacé par U+FFFD.",
+                        RtfDiagnosticConstruction.Text,
+                        sourceOffset);
+                }
+            }
+            else if (char.IsLowSurrogate(character))
+            {
+                textBuilder.Append('\uFFFD');
+                AddDiagnostic(
+                    RtfDiagnosticSeverity.Error,
+                    RtfDiagnosticCode.TextDegradation,
+                    "Surrogate Unicode isolé dans le texte.",
+                    "Le surrogate est remplacé par U+FFFD.",
+                    RtfDiagnosticConstruction.Text,
+                    sourceOffset);
+            }
+            else
+            {
+                textBuilder.Append(character);
+            }
+        }
+
+        VisibleText.Append(textBuilder);
+    }
+
     internal void DrainStreamDiagnostics()
     {
         if (Source.Reader is not RtfStreamReader streamReader)
@@ -188,7 +323,7 @@ internal sealed class RtfParserContext
     private void FinalizeDocument()
     {
         FlushPendingHexBytes(null);
-        AddIsolatedHighSurrogateDiagnostic(null);
+        FlushPendingUnicode(null);
 
         DrainStreamDiagnostics();
 
@@ -227,4 +362,11 @@ internal sealed class RtfParserContext
 
     internal bool IsCurrentScopeIgnored =>
         Scopes.Count > 0 && Scopes.Peek().IsIgnored;
+
+    private static bool IsWithinUnicodeRange(int value)
+    {
+        return value >= 0 &&
+            value <= 0x10ffff &&
+            !(value >= 0xd800 && value <= 0xdfff);
+    }
 }

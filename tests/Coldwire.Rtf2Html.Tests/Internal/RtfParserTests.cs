@@ -118,11 +118,11 @@ public sealed class RtfParserTests
     }
 
     [Fact]
-    public void RtfParser_IgnoresUnicodeSurrogateValue()
+    public void RtfParser_UnicodeHighSurrogateUsesReplacement()
     {
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\u55296?}"));
 
-        Assert.Equal(string.Empty, document.VisibleText);
+        Assert.Equal("\uFFFD", document.VisibleText);
     }
 
     [Fact]
@@ -293,6 +293,33 @@ public sealed class RtfParserTests
         var degradation = document.Diagnostics.Where(diagnostic =>
             diagnostic.Code == RtfDiagnosticCode.TextDegradation);
         Assert.Equal(2, degradation.Count());
+    }
+
+    [Fact]
+    public void RtfParser_LowSurrogateFollowedByTextUsesReplacementOnce()
+    {
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi\uc1\u-10240?Fin}"));
+
+        Assert.Equal("\uFFFDFin", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_HighSurrogateWithoutLowSurrogateIsReplacement()
+    {
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi\uc1\u55296?\u945?}"));
+
+        Assert.Equal("\uFFFDα", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_UcFallbackRemovesOnlyDeclaredCharacters()
+    {
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi\uc2\u945ab}"));
+
+        Assert.Equal("αb", document.VisibleText);
     }
 
     [Fact]
