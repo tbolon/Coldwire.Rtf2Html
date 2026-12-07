@@ -29,10 +29,7 @@ internal sealed class RtfLexer
     /// <exception cref="ArgumentNullException"><paramref name="source"/> est null.</exception>
     public RtfLexer(RtfSource source)
     {
-        if (source is null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
+        if (source == null) throw new ArgumentNullException(nameof(source));
 
         _reader = source.Reader;
     }
@@ -62,15 +59,18 @@ internal sealed class RtfLexer
                 case '{':
                     yield return RecordToken(new RtfGroupStartToken(GetSourceOffset()));
                     break;
+
                 case '}':
                     yield return RecordToken(new RtfGroupEndToken(GetSourceOffset()));
                     break;
+
                 case '\\':
                     foreach (var token in ReadControl())
                     {
                         yield return RecordToken(token);
                     }
                     break;
+
                 default:
                     foreach (var token in ReadText(character))
                     {
@@ -154,9 +154,7 @@ internal sealed class RtfLexer
             var control = new RtfControlWordToken(name.ToString(), value, offset);
             yield return control;
 
-            if (string.Equals(control.Name, "bin", StringComparison.OrdinalIgnoreCase) &&
-                control.Value.HasValue &&
-                control.Value.Value >= 0)
+            if (string.Equals(control.Name, "bin", StringComparison.OrdinalIgnoreCase) && control.Value.HasValue && control.Value.Value >= 0)
             {
                 if (control.Value.Value > TemporaryCharacterLimit)
                 {
@@ -176,9 +174,8 @@ internal sealed class RtfLexer
             {
                 var first = ReadCharacter();
                 var second = ReadCharacter();
-                if (first >= 0 && second >= 0 &&
-                    IsHex((char)first) &&
-                    IsHex((char)second))
+
+                if (first >= 0 && second >= 0 && IsHex((char)first) && IsHex((char)second))
                 {
                     hexValue = (HexValue((char)first) << 4) | HexValue((char)second);
                 }
@@ -248,7 +245,7 @@ internal sealed class RtfLexer
             throw new RtfParseException("Payload RTF binaire tronqué.");
         }
 
-        return Array.Empty<byte>();
+        return [];
     }
 
     private int PeekCharacter()
@@ -293,9 +290,7 @@ internal sealed class RtfLexer
 
     private static bool IsHex(char character)
     {
-        return character is >= '0' and <= '9'
-            or >= 'a' and <= 'f'
-            or >= 'A' and <= 'F';
+        return character is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F';
     }
 
     private static int HexValue(char character)

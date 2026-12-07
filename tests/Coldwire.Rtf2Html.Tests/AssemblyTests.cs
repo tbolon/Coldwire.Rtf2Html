@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using Xunit;
 using Coldwire.Rtf2Html.Internal;
@@ -78,7 +77,7 @@ public sealed class AssemblyTests
         var prefix = Encoding.ASCII.GetBytes(@"{");
         var replacement = new byte[] { 0xef, 0xbf, 0xbd };
         var suffix = Encoding.ASCII.GetBytes("}");
-        using var stream = new MemoryStream(prefix.Concat(replacement).Concat(suffix).ToArray());
+        using var stream = new MemoryStream([.. prefix, .. replacement, .. suffix]);
         using var reader = new RtfStreamReader(stream, bufferSize: 1);
         reader.Encoding = Encoding.UTF8;
 
@@ -94,7 +93,7 @@ public sealed class AssemblyTests
         var prefix = Encoding.ASCII.GetBytes(@"{");
         var malformed = new byte[] { 0xe2, 0x28, 0xa1 };
         var suffix = Encoding.ASCII.GetBytes("}");
-        using var stream = new MemoryStream(prefix.Concat(malformed).Concat(suffix).ToArray());
+        using var stream = new MemoryStream([.. prefix, .. malformed, .. suffix]);
         using var reader = new RtfStreamReader(stream, bufferSize: 1);
         reader.Encoding = Encoding.UTF8;
 
@@ -110,7 +109,7 @@ public sealed class AssemblyTests
     {
         var bytes = Encoding.UTF8.GetBytes(@"{\rtf1 ");
         var suffix = Encoding.ASCII.GetBytes(@"\ansi}");
-        using var stream = new MemoryStream(bytes.Concat(new byte[] { 0xe2 }).Concat(suffix).ToArray());
+        using var stream = new MemoryStream([.. bytes, .. new byte[] { 0xe2 }, .. suffix]);
         using var reader = new RtfStreamReader(stream, bufferSize: 1);
         reader.Encoding = Encoding.UTF8;
 

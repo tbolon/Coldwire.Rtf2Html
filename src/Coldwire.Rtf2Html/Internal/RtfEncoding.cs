@@ -71,10 +71,7 @@ internal static class RtfEncoding
         public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex)
         {
             ValidateCharRange(chars, charIndex, charCount);
-            if (bytes is null)
-            {
-                throw new ArgumentNullException(nameof(bytes));
-            }
+            if (bytes == null) throw new ArgumentNullException(nameof(bytes));
             if (byteIndex < 0 || byteIndex > bytes.Length)
             {
                 throw new ArgumentOutOfRangeException(nameof(byteIndex));
@@ -112,10 +109,7 @@ internal static class RtfEncoding
         public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex)
         {
             ValidateByteRange(bytes, byteIndex, byteCount);
-            if (chars is null)
-            {
-                throw new ArgumentNullException(nameof(chars));
-            }
+            if (chars == null) throw new ArgumentNullException(nameof(chars));
             if (charIndex < 0 || charIndex > chars.Length)
             {
                 throw new ArgumentOutOfRangeException(nameof(charIndex));
@@ -191,10 +185,7 @@ internal static class RtfEncoding
 
         private static void ValidateCharRange(char[] chars, int index, int count)
         {
-            if (chars is null)
-            {
-                throw new ArgumentNullException(nameof(chars));
-            }
+            if (chars == null) throw new ArgumentNullException(nameof(chars));
             if (index < 0 || count < 0 || index > chars.Length - count)
             {
                 throw new ArgumentOutOfRangeException();
@@ -203,10 +194,7 @@ internal static class RtfEncoding
 
         private static void ValidateByteRange(byte[] bytes, int index, int count)
         {
-            if (bytes is null)
-            {
-                throw new ArgumentNullException(nameof(bytes));
-            }
+            if (bytes == null) throw new ArgumentNullException(nameof(bytes));
             if (index < 0 || count < 0 || index > bytes.Length - count)
             {
                 throw new ArgumentOutOfRangeException();

@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace Coldwire.Rtf2Html.Internal;
 
 internal interface IRtfTokenHandler
@@ -13,9 +10,9 @@ internal sealed class RtfTokenHandlerRegistry
     private readonly Dictionary<string, IRtfTokenHandler> _controlWords =
         new Dictionary<string, IRtfTokenHandler>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<char, IRtfTokenHandler> _controlSymbols =
-        new Dictionary<char, IRtfTokenHandler>();
+        [];
     private readonly Dictionary<RtfTokenKind, IRtfTokenHandler> _fallbacks =
-        new Dictionary<RtfTokenKind, IRtfTokenHandler>();
+        [];
 
     internal RtfTokenHandlerRegistry()
     {

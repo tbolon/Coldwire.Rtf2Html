@@ -14,14 +14,8 @@ internal static class RtfParser
         RtfSource source,
         ISet<RtfDiagnosticCode> strictCodes)
     {
-        if (source is null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
-        if (strictCodes is null)
-        {
-            throw new ArgumentNullException(nameof(strictCodes));
-        }
+        if (source == null) throw new ArgumentNullException(nameof(source));
+        if (strictCodes == null) throw new ArgumentNullException(nameof(strictCodes));
 
         var lexer = new RtfLexer(source);
         var context = new RtfParserContext(source, strictCodes);

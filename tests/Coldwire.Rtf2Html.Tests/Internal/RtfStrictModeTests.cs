@@ -13,10 +13,7 @@ public sealed class RtfStrictModeTests
             RtfDiagnosticCode.TextDegradation,
         };
 
-        Assert.Throws<RtfStrictModeException>(() =>
-            RtfParser.Parse(
-                new RtfSource(@"{\rtf1\ansi\u55296?}"),
-                strictCodes));
+        Assert.Throws<RtfStrictModeException>(() => RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\u55296?}"), strictCodes));
     }
 
     [Fact]
@@ -27,9 +24,7 @@ public sealed class RtfStrictModeTests
             RtfDiagnosticCode.UnknownCodePage,
         };
 
-        var document = RtfParser.Parse(
-            new RtfSource(@"{\rtf1\ansi Bonjour"),
-            strictCodes);
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour"), strictCodes);
 
         Assert.Equal("Bonjour", document.VisibleText);
     }
@@ -42,10 +37,7 @@ public sealed class RtfStrictModeTests
             RtfDiagnosticCode.UnbalancedGroup,
         };
 
-        var exception = Assert.Throws<RtfStrictModeException>(() =>
-            RtfParser.Parse(
-                new RtfSource(@"{\rtf1\ansi Bonjour"),
-                strictCodes));
+        var exception = Assert.Throws<RtfStrictModeException>(() => RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour"), strictCodes));
 
         Assert.Equal(RtfDiagnosticCode.UnbalancedGroup, exception.Diagnostic.Code);
     }
@@ -58,10 +50,7 @@ public sealed class RtfStrictModeTests
             RtfDiagnosticCode.TextDegradation,
         };
 
-        Assert.Throws<RtfStrictModeException>(
-            () => RtfParser.Parse(
-                new RtfSource(@"{\rtf1\ansi\u55296?}"),
-                strictCodes));
+        Assert.Throws<RtfStrictModeException>(() => RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\u55296?}"), strictCodes));
     }
 
     [Fact]
@@ -72,9 +61,7 @@ public sealed class RtfStrictModeTests
             RtfDiagnosticCode.UnknownCodePage,
         };
 
-        var document = RtfParser.Parse(
-            new RtfSource(@"{\rtf1\ansi Bonjour"),
-            strictCodes);
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour"), strictCodes);
 
         Assert.Equal("Bonjour", document.VisibleText);
     }
@@ -85,7 +72,7 @@ public sealed class RtfStrictModeTests
         var prefix = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");
         var malformed = new byte[] { 0xe2, 0x28, 0xa1 };
         var suffix = Encoding.ASCII.GetBytes(" LaterText}");
-        using var stream = new MemoryStream(prefix.Concat(malformed).Concat(suffix).ToArray());
+        using var stream = new MemoryStream([.. prefix, .. malformed, .. suffix]);
         var strictCodes = new HashSet<RtfDiagnosticCode>
         {
             RtfDiagnosticCode.TextDegradation,

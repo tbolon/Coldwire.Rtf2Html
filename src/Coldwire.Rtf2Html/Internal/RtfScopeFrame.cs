@@ -12,6 +12,8 @@ internal sealed class RtfScopeFrame
     }
 
     internal RtfScopeFrame? Parent { get; }
+
     internal bool IsIgnored { get; set; } = false;
+
     internal int UnicodeFallbackCount { get; set; }
 }

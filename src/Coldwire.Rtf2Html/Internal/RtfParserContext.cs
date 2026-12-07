@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
@@ -11,31 +9,39 @@ internal sealed class RtfParserContext
 {
     private readonly ISet<RtfDiagnosticCode> _strictCodes;
 
+    private bool _finalized;
+
+    private RtfDocument? _document;
+
     internal RtfParserContext(RtfSource source, ISet<RtfDiagnosticCode> strictCodes)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _strictCodes = strictCodes ?? throw new ArgumentNullException(nameof(strictCodes));
 
         Scopes = new Stack<RtfScopeFrame>();
-        Scopes.Push(new RtfScopeFrame(null, _unicodeFallbackCount));
+        Scopes.Push(new RtfScopeFrame(null, UnicodeFallbackCount));
         TextEncoding = RtfEncoding.Windows1252;
     }
 
     internal RtfSource Source { get; }
+
     internal Stack<RtfScopeFrame> Scopes { get; }
+
     internal Encoding TextEncoding { get; set; }
+
     internal StringBuilder VisibleText { get; } = new StringBuilder();
-    internal List<RtfDiagnostic> Diagnostics { get; } = new List<RtfDiagnostic>();
 
-    private int _unicodeFallbackCount = 1;
-    internal int UnicodeFallbackCount => _unicodeFallbackCount;
+    internal List<RtfDiagnostic> Diagnostics { get; } = [];
+
+    internal int UnicodeFallbackCount { get; private set; } = 1;
+
     internal int UnicodeFallback { get; set; }
-    internal int? PendingHighSurrogate { get; set; }
-    internal int? PendingHighSurrogateOffset { get; set; }
-    internal List<byte> PendingHexBytes { get; } = new List<byte>();
 
-    private bool _finalized;
-    private RtfDocument? _document;
+    internal int? PendingHighSurrogate { get; set; }
+
+    internal int? PendingHighSurrogateOffset { get; set; }
+
+    internal List<byte> PendingHexBytes { get; } = [];
 
     internal RtfDocument Document
     {
@@ -50,22 +56,9 @@ internal sealed class RtfParserContext
         }
     }
 
-    internal RtfDiagnostic AddDiagnostic(
-        RtfDiagnosticSeverity severity,
-        RtfDiagnosticCode code,
-        string message,
-        string action,
-        RtfDiagnosticConstruction construction,
-        int? sourceOffset)
+    internal RtfDiagnostic AddDiagnostic(RtfDiagnosticSeverity severity, RtfDiagnosticCode code, string message, string action, RtfDiagnosticConstruction construction, int? sourceOffset = null)
     {
-        var diagnostic = new RtfDiagnostic(
-            severity,
-            code,
-            message,
-            action,
-            construction,
-            sourceOffset);
-
+        var diagnostic = new RtfDiagnostic(severity, code, message, action, construction, sourceOffset);
         Diagnostics.Add(diagnostic);
 
         if (_strictCodes.Contains(code))
@@ -86,7 +79,7 @@ internal sealed class RtfParserContext
         string decoded;
         try
         {
-            decoded = TextEncoding.GetString(PendingHexBytes.ToArray());
+            decoded = TextEncoding.GetString([.. PendingHexBytes]);
             if (TextEncoding.CodePage == 1252)
             {
                 decoded = decoded.Replace('\u201C', '\u201D');
@@ -96,12 +89,9 @@ internal sealed class RtfParserContext
         {
             decoded = "\uFFFD";
             AddDiagnostic(
-                RtfDiagnosticSeverity.Error,
-                RtfDiagnosticCode.TextDegradation,
-                "Séquence hexadécimale invalide ou incomplète.",
-                "La séquence est remplacée par U+FFFD.",
-                RtfDiagnosticConstruction.ControlSymbol,
-                sourceOffset);
+                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                "Séquence hexadécimale invalide ou incomplète.", "La séquence est remplacée par U+FFFD.",
+                RtfDiagnosticConstruction.ControlSymbol, sourceOffset);
         }
 
         PendingHexBytes.Clear();
@@ -119,10 +109,12 @@ internal sealed class RtfParserContext
         {
             return RtfEncoding.Windows1252;
         }
+
         if (codePage == 65001)
         {
             return RtfEncoding.StrictUtf8;
         }
+
         return null;
     }
 
@@ -133,13 +125,9 @@ internal sealed class RtfParserContext
         var encoding = TryGetEncoding(codePage);
         if (encoding is null)
         {
-            AddDiagnostic(
-                RtfDiagnosticSeverity.Warning,
-                RtfDiagnosticCode.UnknownCodePage,
-                "Page de code RTF non prise en charge : " + codePage,
-                "La page de code courante est conservée.",
-                RtfDiagnosticConstruction.CodePage,
-                sourceOffset);
+            AddDiagnostic(RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnknownCodePage,
+                $"Page de code RTF non prise en charge : {codePage}", "La page de code courante est conservée.",
+                RtfDiagnosticConstruction.CodePage, sourceOffset);
             return;
         }
 
@@ -147,12 +135,13 @@ internal sealed class RtfParserContext
         {
             streamReader.Encoding = encoding;
         }
+
         TextEncoding = encoding;
     }
 
     internal void SetUnicodeFallbackCount(int count)
     {
-        _unicodeFallbackCount = count;
+        UnicodeFallbackCount = count;
         Scopes.Peek().UnicodeFallbackCount = count;
     }
 
@@ -163,13 +152,10 @@ internal sealed class RtfParserContext
             return;
         }
 
-        AddDiagnostic(
-            RtfDiagnosticSeverity.Error,
-            RtfDiagnosticCode.TextDegradation,
-            "Surrogate Unicode isolé dans la séquence \\u.",
-            "Le surrogate est remplacé par U+FFFD.",
-            RtfDiagnosticConstruction.Unicode,
-            PendingHighSurrogateOffset ?? sourceOffset);
+        AddDiagnostic(RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+            "Surrogate Unicode isolé dans la séquence \\u.", "Le surrogate est remplacé par U+FFFD.",
+            RtfDiagnosticConstruction.Unicode, PendingHighSurrogateOffset ?? sourceOffset);
+
         PendingHighSurrogate = null;
         PendingHighSurrogateOffset = null;
     }
@@ -182,9 +168,7 @@ internal sealed class RtfParserContext
         }
 
         var normalizedValue = unchecked((short)rawValue);
-        var value = rawValue is >= -32768 and <= 65535
-            ? (int)(ushort)normalizedValue
-            : rawValue;
+        var value = rawValue is >= -32768 and <= 65535 ? (int)(ushort)normalizedValue : rawValue;
 
         if (value >= 0xd800 && value <= 0xdbff)
         {
@@ -196,9 +180,7 @@ internal sealed class RtfParserContext
         {
             if (PendingHighSurrogate.HasValue)
             {
-                var scalar = 0x10000 +
-                    ((PendingHighSurrogate.Value - 0xd800) << 10) +
-                    (value - 0xdc00);
+                var scalar = 0x10000 + ((PendingHighSurrogate.Value - 0xd800) << 10) + (value - 0xdc00);
                 VisibleText.Append(char.ConvertFromUtf32(scalar));
                 PendingHighSurrogate = null;
                 PendingHighSurrogateOffset = null;
@@ -207,12 +189,9 @@ internal sealed class RtfParserContext
             {
                 VisibleText.Append('\uFFFD');
                 AddDiagnostic(
-                    RtfDiagnosticSeverity.Error,
-                    RtfDiagnosticCode.TextDegradation,
-                    "Surrogate Unicode isolé dans la séquence \\u.",
-                    "Le surrogate est remplacé par U+FFFD.",
-                    RtfDiagnosticConstruction.Unicode,
-                    sourceOffset);
+                    RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                    "Surrogate Unicode isolé dans la séquence \\u.", "Le surrogate est remplacé par U+FFFD.",
+                    RtfDiagnosticConstruction.Unicode, sourceOffset);
             }
         }
         else if (IsWithinUnicodeRange(value))
@@ -224,12 +203,9 @@ internal sealed class RtfParserContext
         {
             FlushPendingUnicode(sourceOffset);
             AddDiagnostic(
-                RtfDiagnosticSeverity.Error,
-                RtfDiagnosticCode.TextDegradation,
-                "Valeur Unicode RTF hors limites.",
-                "La valeur n'a pas été ajoutée au texte visible.",
-                RtfDiagnosticConstruction.Unicode,
-                sourceOffset);
+                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                "Valeur Unicode RTF hors limites.", "La valeur n'a pas été ajoutée au texte visible.",
+                RtfDiagnosticConstruction.Unicode, sourceOffset);
         }
 
         UnicodeFallback = UnicodeFallbackCount;
@@ -255,7 +231,7 @@ internal sealed class RtfParserContext
         {
             var fallbackCount = UnicodeFallback;
             fallbackCount = Math.Min(fallbackCount, textValue.Length);
-            textValue = textValue.Substring(fallbackCount);
+            textValue = textValue.Substring(startIndex: fallbackCount);
             UnicodeFallback = 0;
         }
 
@@ -265,8 +241,7 @@ internal sealed class RtfParserContext
             var character = textValue[index];
             if (char.IsHighSurrogate(character))
             {
-                if (index + 1 < textValue.Length &&
-                    char.IsLowSurrogate(textValue[index + 1]))
+                if (index + 1 < textValue.Length && char.IsLowSurrogate(textValue[index + 1]))
                 {
                     textBuilder.Append(character);
                     textBuilder.Append(textValue[index + 1]);
@@ -276,24 +251,18 @@ internal sealed class RtfParserContext
                 {
                     textBuilder.Append('\uFFFD');
                     AddDiagnostic(
-                        RtfDiagnosticSeverity.Error,
-                        RtfDiagnosticCode.TextDegradation,
-                        "Surrogate Unicode isolé dans le texte.",
-                        "Le surrogate est remplacé par U+FFFD.",
-                        RtfDiagnosticConstruction.Text,
-                        sourceOffset);
+                        RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                        "Surrogate Unicode isolé dans le texte.", "Le surrogate est remplacé par U+FFFD.",
+                        RtfDiagnosticConstruction.Text, sourceOffset);
                 }
             }
             else if (char.IsLowSurrogate(character))
             {
                 textBuilder.Append('\uFFFD');
                 AddDiagnostic(
-                    RtfDiagnosticSeverity.Error,
-                    RtfDiagnosticCode.TextDegradation,
-                    "Surrogate Unicode isolé dans le texte.",
-                    "Le surrogate est remplacé par U+FFFD.",
-                    RtfDiagnosticConstruction.Text,
-                    sourceOffset);
+                    RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                    "Surrogate Unicode isolé dans le texte.", "Le surrogate est remplacé par U+FFFD.",
+                    RtfDiagnosticConstruction.Text, sourceOffset);
             }
             else
             {
@@ -313,13 +282,9 @@ internal sealed class RtfParserContext
 
         foreach (var diagnostic in streamReader.DrainDiagnostics())
         {
-            AddDiagnostic(
-                diagnostic.Severity,
-                diagnostic.Code,
-                diagnostic.Message,
-                diagnostic.Action,
-                diagnostic.Construction,
-                diagnostic.SourceOffset);
+            AddDiagnostic(diagnostic.Severity, diagnostic.Code,
+                diagnostic.Message, diagnostic.Action,
+                diagnostic.Construction, diagnostic.SourceOffset);
         }
     }
 
@@ -338,12 +303,9 @@ internal sealed class RtfParserContext
         if (Scopes.Count > 1)
         {
             AddDiagnostic(
-                RtfDiagnosticSeverity.Error,
-                RtfDiagnosticCode.UnbalancedGroup,
-                "Le document RTF contient un groupe non fermé.",
-                "Les données récupérables ont été conservées.",
-                RtfDiagnosticConstruction.Group,
-                null);
+                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.UnbalancedGroup,
+                "Le document RTF contient un groupe non fermé.", "Les données récupérables ont été conservées.",
+                RtfDiagnosticConstruction.Group, null);
         }
 
         _finalized = true;
@@ -357,7 +319,7 @@ internal sealed class RtfParserContext
     internal void PushScope()
     {
         var parent = Scopes.Peek();
-        var frame = new RtfScopeFrame(parent, _unicodeFallbackCount)
+        var frame = new RtfScopeFrame(parent, UnicodeFallbackCount)
         {
             IsIgnored = parent.IsIgnored,
         };
@@ -369,7 +331,7 @@ internal sealed class RtfParserContext
         if (Scopes.Count > 1)
         {
             Scopes.Pop();
-            _unicodeFallbackCount = Scopes.Peek().UnicodeFallbackCount;
+            UnicodeFallbackCount = Scopes.Peek().UnicodeFallbackCount;
         }
     }
 

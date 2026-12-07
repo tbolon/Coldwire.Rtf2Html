@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Coldwire.Rtf2Html.Internal;
 
 /// <summary>
@@ -21,10 +19,7 @@ internal sealed class RtfSource
     /// <exception cref="ArgumentNullException"><paramref name="rtf"/> est null.</exception>
     public RtfSource(string rtf)
     {
-        if (rtf is null)
-        {
-            throw new ArgumentNullException(nameof(rtf));
-        }
+        if (rtf == null) throw new ArgumentNullException(nameof(rtf));
         Reader = new StringReader(rtf);
     }
 
@@ -35,11 +30,7 @@ internal sealed class RtfSource
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> est null.</exception>
     public RtfSource(TextReader reader)
     {
-        if (reader is null)
-        {
-            throw new ArgumentNullException(nameof(reader));
-        }
-        Reader = reader;
+        Reader = reader ?? throw new ArgumentNullException(nameof(reader));
     }
 
     /// <summary>
@@ -53,10 +44,7 @@ internal sealed class RtfSource
     /// </remarks>
     public RtfSource(Stream stream)
     {
-        if (stream is null)
-        {
-            throw new ArgumentNullException(nameof(stream));
-        }
+        if (stream == null) throw new ArgumentNullException(nameof(stream));
         Reader = new RtfStreamReader(stream);
     }
 

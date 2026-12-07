@@ -8,8 +8,7 @@ public sealed class RtfDiagnosticsTests
     [Fact]
     public void RtfParser_TruncatedBinaryRemainsGlobalError()
     {
-        var source = new RtfSource(
-            new MemoryStream(Encoding.ASCII.GetBytes(@"{\rtf1\ansi\bin8 abc}")));
+        var source = new RtfSource(new MemoryStream(Encoding.ASCII.GetBytes(@"{\rtf1\ansi\bin8 abc}")));
 
         Assert.Throws<RtfParseException>(() => RtfParser.Parse(source));
     }
@@ -25,8 +24,7 @@ public sealed class RtfDiagnosticsTests
 
         var document = RtfParser.Parse(new RtfSource(stream));
         var streamDiagnostics = document.Diagnostics
-            .Where(diagnostic => diagnostic.Construction ==
-                RtfDiagnosticConstruction.Stream)
+            .Where(diagnostic => diagnostic.Construction == RtfDiagnosticConstruction.Stream)
             .ToArray();
 
         Assert.True(streamDiagnostics.Length >= 1);
@@ -39,12 +37,9 @@ public sealed class RtfDiagnosticsTests
     public void RtfDiagnostic_ExposesSeverityCodeAndConstruction()
     {
         var diagnostic = new RtfDiagnostic(
-            RtfDiagnosticSeverity.Warning,
-            RtfDiagnosticCode.UnsupportedConstruction,
-            "Construction ignorée.",
-            "Le groupe associé est ignoré.",
-            RtfDiagnosticConstruction.Group,
-            42);
+            RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+            "Construction ignorée.", "Le groupe associé est ignoré.",
+            RtfDiagnosticConstruction.Group, 42);
 
         Assert.Equal(RtfDiagnosticSeverity.Warning, diagnostic.Severity);
         Assert.Equal(RtfDiagnosticCode.UnsupportedConstruction, diagnostic.Code);

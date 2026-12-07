@@ -18,20 +18,32 @@ namespace Coldwire.Rtf2Html.Internal;
 internal sealed class RtfStreamReader : TextReader
 {
     private const long TemporarySizeLimit = 16L * 1024L * 1024L;
+
     private readonly Stream _stream;
+
     private readonly byte[] _readBuffer;
+
     private readonly Queue<byte> _rawBytes = new();
+
     private readonly Queue<char> _characters = new();
+
     private Decoder _decoder;
+
     private Encoding _encoding;
+
     private bool _started;
+
     private bool _endOfStream;
+
     private bool _decoderHasPendingBytes;
+
     private bool _decoderFinalized;
+
     private byte? _requeuedByte;
+
     private long _bytesRead;
-    private int _sourceOffset;
-    private readonly List<RtfDiagnostic> _diagnostics = new();
+
+    private readonly List<RtfDiagnostic> _diagnostics = [];
 
     /// <summary>
     /// Initialise la lecture d'un flux RTF.
@@ -43,17 +55,12 @@ internal sealed class RtfStreamReader : TextReader
     /// <exception cref="RtfLimitException">Un flux seekable dépasse la limite temporaire de 16 Mo.</exception>
     public RtfStreamReader(Stream stream, int bufferSize = 4096)
     {
-        if (stream is null)
-        {
-            throw new ArgumentNullException(nameof(stream));
-        }
-
         if (bufferSize < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(bufferSize));
         }
 
-        _stream = stream;
+        _stream = stream ?? throw new ArgumentNullException(nameof(stream));
         _readBuffer = new byte[bufferSize];
         _encoding = RtfEncoding.Windows1252;
         _decoder = _encoding.GetDecoder();
@@ -80,10 +87,7 @@ internal sealed class RtfStreamReader : TextReader
         get => _encoding;
         set
         {
-            if (value is null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
+            if (value == null) throw new ArgumentNullException(nameof(value));
 
             var nextEncoding = RtfEncoding.CreateStrict(value);
             if (_encoding.CodePage == nextEncoding.CodePage)
@@ -102,7 +106,7 @@ internal sealed class RtfStreamReader : TextReader
     /// <summary>
     /// Position courante en octets dans le document RTF après suppression du préambule.
     /// </summary>
-    internal int SourceOffset => _sourceOffset;
+    internal int SourceOffset { get; private set; }
 
     /// <summary>
     /// Diagnostics produits pendant le décodage des octets du flux.
@@ -116,7 +120,7 @@ internal sealed class RtfStreamReader : TextReader
     {
         if (_diagnostics.Count == 0)
         {
-            return Array.Empty<RtfDiagnostic>();
+            return [];
         }
 
         var diagnostics = _diagnostics.ToArray();
@@ -195,7 +199,7 @@ internal sealed class RtfStreamReader : TextReader
         for (var index = 0; index < count; index++)
         {
             data[index] = _rawBytes.Dequeue();
-            _sourceOffset++;
+            SourceOffset++;
         }
 
         return data;
@@ -242,9 +246,9 @@ internal sealed class RtfStreamReader : TextReader
             var byteValue = _requeuedByte ?? _rawBytes.Dequeue();
             _requeuedByte = null;
             var singleByte = new[] { byteValue };
-            _sourceOffset++;
+            SourceOffset++;
             var charBuffer = new char[2];
-            var charsUsed = 0;
+            int charsUsed;
             try
             {
                 _decoder.Convert(
@@ -264,7 +268,7 @@ internal sealed class RtfStreamReader : TextReader
                 if (_decoderHasPendingBytes)
                 {
                     _requeuedByte = byteValue;
-                    _sourceOffset--;
+                    SourceOffset--;
                 }
 
                 _decoder = _encoding.GetDecoder();
@@ -314,11 +318,11 @@ internal sealed class RtfStreamReader : TextReader
         }
 
         var charBuffer = new char[2];
-        var charsUsed = 0;
+        int charsUsed;
         try
         {
             _decoder.Convert(
-                Array.Empty<byte>(),
+                [],
                 0,
                 0,
                 charBuffer,
@@ -359,11 +363,11 @@ internal sealed class RtfStreamReader : TextReader
     private void FlushDecoderAtBoundary()
     {
         var charBuffer = new char[2];
-        var charsUsed = 0;
+        int charsUsed;
         try
         {
             _decoder.Convert(
-                Array.Empty<byte>(),
+                [],
                 0,
                 0,
                 charBuffer,
@@ -402,7 +406,7 @@ internal sealed class RtfStreamReader : TextReader
             message,
             action,
             RtfDiagnosticConstruction.Stream,
-            _sourceOffset));
+            SourceOffset));
     }
 
 

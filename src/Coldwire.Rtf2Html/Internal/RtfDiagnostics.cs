@@ -43,43 +43,34 @@ internal enum RtfDiagnosticConstruction
 /// Il fournit l'action déjà appliquée afin que le consommateur interne puisse expliquer une dégradation.
 /// Il évite ainsi d'inférer le comportement du lexer ou du parser.
 /// </remarks>
-internal sealed class RtfDiagnostic
+/// <remarks>
+/// Initialise un diagnostic structuré avec sa sévérité, son code large et sa construction.
+/// </remarks>
+/// <param name="severity">Sévérité du diagnostic.</param>
+/// <param name="code">Code large stable.</param>
+/// <param name="message">Description lisible de l'anomalie.</param>
+/// <param name="action">Action appliquée au contenu ou au modèle.</param>
+/// <param name="construction">Zone générale du modèle concernée.</param>
+/// <param name="sourceOffset">Position source temporaire, lorsqu'elle est disponible.</param>
+internal sealed class RtfDiagnostic(
+    RtfDiagnosticSeverity severity,
+    RtfDiagnosticCode code,
+    string message,
+    string action,
+    RtfDiagnosticConstruction construction,
+    int? sourceOffset)
 {
-    /// <summary>
-    /// Initialise un diagnostic structuré avec sa sévérité, son code large et sa construction.
-    /// </summary>
-    /// <param name="severity">Sévérité du diagnostic.</param>
-    /// <param name="code">Code large stable.</param>
-    /// <param name="message">Description lisible de l'anomalie.</param>
-    /// <param name="action">Action appliquée au contenu ou au modèle.</param>
-    /// <param name="construction">Zone générale du modèle concernée.</param>
-    /// <param name="sourceOffset">Position source temporaire, lorsqu'elle est disponible.</param>
-    public RtfDiagnostic(
-        RtfDiagnosticSeverity severity,
-        RtfDiagnosticCode code,
-        string message,
-        string action,
-        RtfDiagnosticConstruction construction,
-        int? sourceOffset)
-    {
-        Severity = severity;
-        Code = code;
-        Message = message;
-        Action = action;
-        Construction = construction;
-        SourceOffset = sourceOffset;
-    }
 
     /// <summary>Sévérité du diagnostic structuré.</summary>
-    internal RtfDiagnosticSeverity Severity { get; }
+    internal RtfDiagnosticSeverity Severity { get; } = severity;
     /// <summary>Code large du diagnostic structuré.</summary>
-    internal RtfDiagnosticCode Code { get; }
+    internal RtfDiagnosticCode Code { get; } = code;
     /// <summary>Zone générale du modèle RTF concernée.</summary>
-    internal RtfDiagnosticConstruction Construction { get; }
+    internal RtfDiagnosticConstruction Construction { get; } = construction;
     /// <summary>Description lisible de l'anomalie constatée.</summary>
-    internal string Message { get; }
+    internal string Message { get; } = message;
     /// <summary>Action appliquée au contenu ou au modèle à la suite de l'anomalie.</summary>
-    internal string Action { get; }
+    internal string Action { get; } = action;
     /// <summary>Position source temporaire, lorsque celle-ci peut être déterminée.</summary>
-    internal int? SourceOffset { get; }
+    internal int? SourceOffset { get; } = sourceOffset;
 }

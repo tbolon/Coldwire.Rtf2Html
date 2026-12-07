@@ -13,8 +13,7 @@ public sealed class RtfParserArchitectureTests
         registry.RegisterControlWord("unknown", exact);
         registry.RegisterTokenKind(RtfTokenKind.ControlWord, fallback);
 
-        var resolved = registry.Resolve(
-            new RtfControlWordToken("unknown", null, 0));
+        var resolved = registry.Resolve(new RtfControlWordToken("unknown", null, 0));
 
         Assert.Same(exact, resolved);
     }
@@ -26,8 +25,7 @@ public sealed class RtfParserArchitectureTests
         var fallback = new RtfTestHandler();
         registry.RegisterTokenKind(RtfTokenKind.ControlWord, fallback);
 
-        var resolved = registry.Resolve(
-            new RtfControlWordToken("other", null, 0));
+        var resolved = registry.Resolve(new RtfControlWordToken("other", null, 0));
 
         Assert.Same(fallback, resolved);
     }
@@ -48,49 +46,36 @@ public sealed class RtfParserArchitectureTests
     [Fact]
     public void RtfParserContext_StrictCodeThrowsImmediately()
     {
-        var strictCodes = new HashSet<RtfDiagnosticCode>
-        {
-            RtfDiagnosticCode.TextDegradation,
-        };
+        var strictCodes = new HashSet<RtfDiagnosticCode> { RtfDiagnosticCode.TextDegradation };
         var context = new RtfParserContext(new RtfSource("{\\rtf1}"), strictCodes);
 
         Assert.Throws<RtfStrictModeException>(() =>
             context.AddDiagnostic(
-                RtfDiagnosticSeverity.Error,
-                RtfDiagnosticCode.TextDegradation,
-                "test",
-                "test",
-                RtfDiagnosticConstruction.Text,
-                0));
+                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                "test", "test",
+                RtfDiagnosticConstruction.Text, 0));
     }
 
     [Fact]
     public void RtfParserContext_UnselectedStrictCodeKeepsContext()
     {
-        var strictCodes = new HashSet<RtfDiagnosticCode>
-        {
-            RtfDiagnosticCode.UnknownCodePage,
-        };
+        var strictCodes = new HashSet<RtfDiagnosticCode> { RtfDiagnosticCode.UnknownCodePage };
+
         var context = new RtfParserContext(new RtfSource("{\\rtf1}"), strictCodes);
 
         var diagnostic = context.AddDiagnostic(
-            RtfDiagnosticSeverity.Error,
-            RtfDiagnosticCode.TextDegradation,
-            "test",
-            "test",
-            RtfDiagnosticConstruction.Text,
-            0);
+            RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+            "test", "test",
+            RtfDiagnosticConstruction.Text, 0);
 
-        Assert.Single(context.Diagnostics);
-        Assert.Same(diagnostic, context.Diagnostics[0]);
+        var item = Assert.Single(context.Diagnostics);
+        Assert.Same(diagnostic, item);
     }
 
     [Fact]
     public void RtfScopeFrame_InheritsIgnoredState()
     {
-        var context = new RtfParserContext(
-            new RtfSource("{\\rtf1}"),
-            new HashSet<RtfDiagnosticCode>());
+        var context = new RtfParserContext(new RtfSource("{\\rtf1}"), new HashSet<RtfDiagnosticCode>());
         context.Scopes.Peek().IsIgnored = true;
 
         context.PushScope();
@@ -101,17 +86,9 @@ public sealed class RtfParserArchitectureTests
     [Fact]
     public void RtfDocumentAndContextDoNotExposeAstStructures()
     {
-        Assert.DoesNotContain(
-            typeof(RtfDocument).GetProperties(),
-            property => property.Name is "RootGroups");
-
-        Assert.DoesNotContain(
-            typeof(RtfParserContext).Assembly.GetTypes(),
-            type => type.Name == "RtfGroup");
-
-        var context = new RtfParserContext(
-            new RtfSource(@"{\rtf1\ansi Bonjour}"),
-            new HashSet<RtfDiagnosticCode>());
+        Assert.DoesNotContain(typeof(RtfDocument).GetProperties(), property => property.Name is "RootGroups");
+        Assert.DoesNotContain(typeof(RtfParserContext).Assembly.GetTypes(), type => type.Name == "RtfGroup");
+        var context = new RtfParserContext(new RtfSource(@"{\rtf1\ansi Bonjour}"), new HashSet<RtfDiagnosticCode>());
         context.FinalizeDocument();
 
         var first = context.Document;

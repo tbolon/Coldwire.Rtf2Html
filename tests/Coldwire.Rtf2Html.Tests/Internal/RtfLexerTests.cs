@@ -1,4 +1,3 @@
-using Coldwire.Rtf2Html.Internal;
 using System.Text;
 using Xunit;
 namespace Coldwire.Rtf2Html.Internal;
@@ -17,9 +16,7 @@ public sealed class RtfLexerTests
         Assert.Equal(RtfTokenKind.ControlWord, tokens[1].Kind);
         Assert.Equal("rtf", Assert.IsType<RtfControlWordToken>(tokens[1]).Name);
         Assert.Equal(1, Assert.IsType<RtfControlWordToken>(tokens[1]).Value);
-        Assert.Contains(tokens, token =>
-            token is RtfTextToken textToken &&
-            textToken.Text == "Bonjour");
+        Assert.Contains(tokens, token => token is RtfTextToken textToken && textToken.Text == "Bonjour");
         Assert.Equal(RtfTokenKind.GroupEnd, tokens[^1].Kind);
     }
 
@@ -46,10 +43,8 @@ public sealed class RtfLexerTests
         var tokens = lexer.ReadAll().ToArray();
         var binary = Assert.Single(tokens.OfType<RtfBinaryToken>());
 
-        Assert.Equal("ABCDEFGH", System.Text.Encoding.UTF8.GetString(binary.Data));
-        Assert.Contains(tokens, token =>
-            token is RtfTextToken textToken &&
-            textToken.Text == "Fin");
+        Assert.Equal("ABCDEFGH", Encoding.UTF8.GetString(binary.Data));
+        Assert.Contains(tokens, token => token is RtfTextToken textToken && textToken.Text == "Fin");
     }
 
     [Fact]
@@ -93,12 +88,10 @@ public sealed class RtfLexerTests
     {
         var bytes = Encoding.UTF8.GetBytes(@"{\rtf1\ansi café");
         var suffix = Encoding.ASCII.GetBytes(@"\unknown}");
-        using var stream = new MemoryStream(bytes.Concat(suffix).ToArray());
+        using var stream = new MemoryStream([.. bytes, .. suffix]);
         var lexer = new RtfLexer(new RtfSource(stream));
 
-        var unknown = lexer.ReadAll()
-            .OfType<RtfControlWordToken>()
-            .Single(token => token.Name == "unknown");
+        var unknown = lexer.ReadAll().OfType<RtfControlWordToken>().Single(token => token.Name == "unknown");
 
         Assert.True(unknown.SourceOffset >= Encoding.UTF8.GetByteCount(@"{\rtf1\ansi caf"));
     }
@@ -110,7 +103,7 @@ public sealed class RtfLexerTests
         var control = Encoding.ASCII.GetBytes(@"\bin3");
         var payload = new byte[] { 0xff, 0xfe, 0x80 };
         var suffix = Encoding.ASCII.GetBytes("}Fin}");
-        using var stream = new MemoryStream(prefix.Concat(control).Concat(payload).Concat(suffix).ToArray());
+        using var stream = new MemoryStream([.. prefix, .. control, .. payload, .. suffix]);
         var lexer = new RtfLexer(new RtfSource(stream));
 
         var tokens = lexer.ReadAll().ToArray();

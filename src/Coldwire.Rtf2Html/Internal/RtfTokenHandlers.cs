@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace Coldwire.Rtf2Html.Internal;
 
 internal sealed class RtfGroupStartHandler : IRtfTokenHandler

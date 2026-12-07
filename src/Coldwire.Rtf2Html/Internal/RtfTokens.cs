@@ -10,10 +10,15 @@ namespace Coldwire.Rtf2Html.Internal;
 internal enum RtfTokenKind
 {
     GroupStart,
+
     GroupEnd,
+
     ControlWord,
+
     ControlSymbol,
+
     Text,
+
     Binary
 }
 
@@ -25,21 +30,15 @@ internal enum RtfTokenKind
 /// Il ne fait pas partie d'un contrat public.
 /// Son unité pourra changer lorsque l'API sera stabilisée.
 /// </remarks>
-internal abstract class RtfToken
+/// <remarks>
+/// Initialise un jeton avec sa catégorie et sa position temporaire.
+/// </remarks>
+/// <param name="kind">Catégorie du jeton.</param>
+/// <param name="sourceOffset">Position approximative dans la source.</param>
+internal abstract class RtfToken(RtfTokenKind kind, int sourceOffset)
 {
-    /// <summary>
-    /// Initialise un jeton avec sa catégorie et sa position temporaire.
-    /// </summary>
-    /// <param name="kind">Catégorie du jeton.</param>
-    /// <param name="sourceOffset">Position approximative dans la source.</param>
-    protected RtfToken(RtfTokenKind kind, int sourceOffset)
-    {
-        Kind = kind;
-        SourceOffset = sourceOffset;
-    }
-
-    internal RtfTokenKind Kind { get; }
-    internal int SourceOffset { get; }
+    internal RtfTokenKind Kind { get; } = kind;
+    internal int SourceOffset { get; } = sourceOffset;
 }
 
 /// <summary>
@@ -49,14 +48,11 @@ internal abstract class RtfToken
 /// Le début ouvre une portée interne.
 /// Les destinations ignorées peuvent être héritées par les sous-groupes jusqu'à leur fermeture correspondante.
 /// </remarks>
-internal sealed class RtfGroupStartToken : RtfToken
+/// <remarks>Crée un jeton pour une accolade ouvrante.</remarks>
+/// <param name="sourceOffset">Position temporaire de l'accolade.</param>
+internal sealed class RtfGroupStartToken(int sourceOffset)
+    : RtfToken(RtfTokenKind.GroupStart, sourceOffset)
 {
-    /// <summary>Crée un jeton pour une accolade ouvrante.</summary>
-    /// <param name="sourceOffset">Position temporaire de l'accolade.</param>
-    public RtfGroupStartToken(int sourceOffset)
-        : base(RtfTokenKind.GroupStart, sourceOffset)
-    {
-    }
 }
 
 /// <summary>
@@ -66,14 +62,11 @@ internal sealed class RtfGroupStartToken : RtfToken
 /// Le jeton referme précisément une portée.
 /// Sa suite peut encore contenir du texte visible à parser.
 /// </remarks>
-internal sealed class RtfGroupEndToken : RtfToken
+/// <remarks>Crée un jeton pour une accolade fermante.</remarks>
+/// <param name="sourceOffset">Position temporaire de l'accolade.</param>
+internal sealed class RtfGroupEndToken(int sourceOffset)
+    : RtfToken(RtfTokenKind.GroupEnd, sourceOffset)
 {
-    /// <summary>Crée un jeton pour une accolade fermante.</summary>
-    /// <param name="sourceOffset">Position temporaire de l'accolade.</param>
-    public RtfGroupEndToken(int sourceOffset)
-        : base(RtfTokenKind.GroupEnd, sourceOffset)
-    {
-    }
 }
 
 /// <summary>
@@ -83,23 +76,17 @@ internal sealed class RtfGroupEndToken : RtfToken
 /// La valeur demeure null lorsqu'aucun nombre ne suit le mot.
 /// Cette distinction évite de confondre un contrôle sans valeur avec une valeur numérique zéro.
 /// </remarks>
-internal sealed class RtfControlWordToken : RtfToken
+/// <remarks>
+/// Crée un jeton décrivant un mot de contrôle RTF.
+/// </remarks>
+/// <param name="name">Nom alphabétique du contrôle.</param>
+/// <param name="value">Valeur entière facultative.</param>
+/// <param name="sourceOffset">Position temporaire du contrôle.</param>
+internal sealed class RtfControlWordToken(string name, int? value, int sourceOffset)
+    : RtfToken(RtfTokenKind.ControlWord, sourceOffset)
 {
-    /// <summary>
-    /// Crée un jeton décrivant un mot de contrôle RTF.
-    /// </summary>
-    /// <param name="name">Nom alphabétique du contrôle.</param>
-    /// <param name="value">Valeur entière facultative.</param>
-    /// <param name="sourceOffset">Position temporaire du contrôle.</param>
-    public RtfControlWordToken(string name, int? value, int sourceOffset)
-        : base(RtfTokenKind.ControlWord, sourceOffset)
-    {
-        Name = name;
-        Value = value;
-    }
-
-    internal string Name { get; }
-    internal int? Value { get; }
+    internal string Name { get; } = name;
+    internal int? Value { get; } = value;
 }
 
 /// <summary>
@@ -110,23 +97,17 @@ internal sealed class RtfControlWordToken : RtfToken
 /// Une absence de valeur indique une séquence tronquée ou invalide.
 /// Le parser doit produire un diagnostic.
 /// </remarks>
-internal sealed class RtfControlSymbolToken : RtfToken
+/// <remarks>
+/// Crée un jeton décrivant un symbole de contrôle RTF.
+/// </remarks>
+/// <param name="symbol">Symbole immédiatement après le backslash.</param>
+/// <param name="hexValue">Octet de l'apostrophe hexadécimale, si valide.</param>
+/// <param name="sourceOffset">Position temporaire du symbole.</param>
+internal sealed class RtfControlSymbolToken(char symbol, int? hexValue, int sourceOffset)
+    : RtfToken(RtfTokenKind.ControlSymbol, sourceOffset)
 {
-    /// <summary>
-    /// Crée un jeton décrivant un symbole de contrôle RTF.
-    /// </summary>
-    /// <param name="symbol">Symbole immédiatement après le backslash.</param>
-    /// <param name="hexValue">Octet de l'apostrophe hexadécimale, si valide.</param>
-    /// <param name="sourceOffset">Position temporaire du symbole.</param>
-    public RtfControlSymbolToken(char symbol, int? hexValue, int sourceOffset)
-        : base(RtfTokenKind.ControlSymbol, sourceOffset)
-    {
-        Symbol = symbol;
-        HexValue = hexValue;
-    }
-
-    internal char Symbol { get; }
-    internal int? HexValue { get; }
+    internal char Symbol { get; } = symbol;
+    internal int? HexValue { get; } = hexValue;
 }
 
 /// <summary>
@@ -136,18 +117,13 @@ internal sealed class RtfControlSymbolToken : RtfToken
 /// Le texte reste brut à ce niveau.
 /// L'application des pages de code, substitutions Unicode et destinations ignorées appartient aux étapes suivantes.
 /// </remarks>
-internal sealed class RtfTextToken : RtfToken
+/// <remarks>Crée un jeton contenant du texte brut RTF.</remarks>
+/// <param name="text">Texte lu avant le prochain contrôle ou groupe.</param>
+/// <param name="sourceOffset">Position temporaire du texte.</param>
+internal sealed class RtfTextToken(string text, int sourceOffset)
+    : RtfToken(RtfTokenKind.Text, sourceOffset)
 {
-    /// <summary>Crée un jeton contenant du texte brut RTF.</summary>
-    /// <param name="text">Texte lu avant le prochain contrôle ou groupe.</param>
-    /// <param name="sourceOffset">Position temporaire du texte.</param>
-    public RtfTextToken(string text, int sourceOffset)
-        : base(RtfTokenKind.Text, sourceOffset)
-    {
-        Text = text;
-    }
-
-    internal string Text { get; }
+    internal string Text { get; } = text;
 }
 
 /// <summary>
@@ -158,18 +134,13 @@ internal sealed class RtfTextToken : RtfToken
 /// Le parser décide s'ils sont omis avec diagnostic.
 /// Ils ne sont jamais convertis directement en caractères visibles.
 /// </remarks>
-internal sealed class RtfBinaryToken : RtfToken
+/// <remarks>
+/// Crée un jeton contenant un payload RTF binaire.
+/// </remarks>
+/// <param name="data">Octets exactement consommés par le <c>\binN</c>.</param>
+/// <param name="sourceOffset">Position temporaire du début du payload.</param>
+internal sealed class RtfBinaryToken(byte[] data, int sourceOffset)
+    : RtfToken(RtfTokenKind.Binary, sourceOffset)
 {
-    /// <summary>
-    /// Crée un jeton contenant un payload RTF binaire.
-    /// </summary>
-    /// <param name="data">Octets exactement consommés par le <c>\binN</c>.</param>
-    /// <param name="sourceOffset">Position temporaire du début du payload.</param>
-    public RtfBinaryToken(byte[] data, int sourceOffset)
-        : base(RtfTokenKind.Binary, sourceOffset)
-    {
-        Data = data;
-    }
-
-    internal byte[] Data { get; }
+    internal byte[] Data { get; } = data;
 }
