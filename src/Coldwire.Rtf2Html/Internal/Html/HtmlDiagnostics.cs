@@ -32,6 +32,9 @@ internal enum HtmlDiagnosticConstruction
     RawHtml,
 }
 
+/// <summary>
+/// Décrit une omission, un remplacement ou une structure sémantique invalide observée par le writer.
+/// </summary>
 internal sealed class HtmlDiagnostic
 {
     internal HtmlDiagnostic(
@@ -58,6 +61,9 @@ internal sealed class HtmlDiagnostic
     internal int? SourceOffset { get; }
 }
 
+/// <summary>
+/// Contient le fragment HTML matérialisé et une copie en lecture seule de ses diagnostics.
+/// </summary>
 internal sealed class HtmlFragmentResult
 {
     internal HtmlFragmentResult(string html, IReadOnlyList<HtmlDiagnostic> diagnostics)

@@ -2,6 +2,9 @@ using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Encode séparément les valeurs destinées au texte HTML et aux valeurs d'attribut.
+/// </summary>
 internal static class HtmlEncoders
 {
     internal static string EncodeText(string value, out int invalidCharacterCount)

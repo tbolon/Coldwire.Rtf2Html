@@ -1,5 +1,11 @@
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Définit les commandes internes de rendu d'un fragment HTML sans accepter de HTML brut ni CSS arbitraire.
+/// </summary>
+/// <remarks>
+/// Chaque implémentation applique l'allowlist et l'encodage contextuel indépendamment du modèle sémantique RTF.
+/// </remarks>
 internal interface IHtmlFragmentWriter
 {
     HtmlFragmentResult GetResult();
