@@ -45,9 +45,9 @@ internal static class HtmlUriValidator
 
             if (string.Equals(scheme, "mailto", StringComparison.OrdinalIgnoreCase) &&
                 uri.Context == HtmlUriContext.Link &&
-                value.IndexOf('?', StringComparison.Ordinal) < 0 &&
-                value.IndexOf('&', StringComparison.Ordinal) < 0 &&
-                value.IndexOf('#', StringComparison.Ordinal) < 0)
+                value.IndexOf('?') < 0 &&
+                value.IndexOf('&') < 0 &&
+                value.IndexOf('#') < 0)
             {
                 normalizedValue = value;
                 return true;
