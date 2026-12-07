@@ -30,100 +30,117 @@ internal sealed class RtfGroupEndHandler : IRtfTokenHandler
     }
 }
 
+/// <summary>
+/// Contient le nom de tous les mots de contrôle RTF connus.
+/// </summary>
+internal static class RtfControlWords
+{
+    public const string Rtf = "rtf";
+
+    public const string Ansi = "ansi";
+
+    public const string Ansicpg = "ansicpg";
+
+    public const string Cpg = "cpg";
+
+    public const string Uc = "uc";
+
+    public const string U = "u";
+
+    public const string Bin = "bin";
+
+    public const string Fonttbl = "fonttbl";
+
+    public const string F = "f";
+
+    public const string Deff = "deff";
+
+    public const string Par = "par";
+
+    public const string Pard = "pard";
+
+    public const string Plain = "plain";
+
+    public const string Unknown = "unknown";
+
+    public static readonly HashSet<string> KnownControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Rtf,
+        Ansi,
+        Ansicpg,
+        Cpg,
+        Uc,
+        U,
+        Bin,
+        Fonttbl,
+        F,
+        Deff,
+        Par,
+        Pard,
+        Plain,
+        Unknown
+    };
+}
+
 internal sealed class RtfControlWordHandler : IRtfTokenHandler
 {
-    private static readonly HashSet<string> KnownControlWords =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "rtf",
-            "ansi",
-            "ansicpg",
-            "cpg",
-            "uc",
-            "u",
-            "bin",
-            "fonttbl",
-            "f",
-            "deff",
-            "par",
-            "pard",
-            "plain",
-            "unknown"
-        };
-
     public void Handle(RtfParserContext context, RtfToken token)
     {
         context.DrainStreamDiagnostics();
         var controlWord = (RtfControlWordToken)token;
         context.FlushPendingHexBytes(controlWord.SourceOffset);
 
-        if (!string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(controlWord.Name, RtfControlWords.U, StringComparison.OrdinalIgnoreCase))
         {
             context.FlushPendingUnicode(controlWord.SourceOffset);
         }
 
-        if (string.Equals(controlWord.Name, "fonttbl", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(controlWord.Name, RtfControlWords.Fonttbl, StringComparison.OrdinalIgnoreCase))
         {
             context.Scopes.Peek().IsIgnored = true;
         }
 
-        if (string.Equals(controlWord.Name, "unknown", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(controlWord.Name, RtfControlWords.Unknown, StringComparison.OrdinalIgnoreCase))
         {
             context.Scopes.Peek().IsIgnored = true;
             context.AddDiagnostic(
-                RtfDiagnosticSeverity.Warning,
-                RtfDiagnosticCode.UnsupportedConstruction,
-                "Constructeur RTF ignoré.",
-                "Le groupe associé est ignoré.",
-                RtfDiagnosticConstruction.ControlWord,
-                controlWord.SourceOffset);
+                RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+                "Constructeur RTF ignoré.", "Le groupe associé est ignoré.",
+                RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
         }
 
-        if (string.Equals(controlWord.Name, "uc", StringComparison.OrdinalIgnoreCase) &&
-            controlWord.Value.HasValue &&
-            controlWord.Value.Value >= 0)
+        if (string.Equals(controlWord.Name, RtfControlWords.Uc, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue && controlWord.Value.Value >= 0)
         {
             context.SetUnicodeFallbackCount(controlWord.Value.Value);
         }
 
-        if ((string.Equals(controlWord.Name, "ansicpg", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(controlWord.Name, "cpg", StringComparison.OrdinalIgnoreCase)) &&
-            controlWord.Value.HasValue)
+        if ((string.Equals(controlWord.Name, RtfControlWords.Ansicpg, StringComparison.OrdinalIgnoreCase) || string.Equals(controlWord.Name, RtfControlWords.Cpg, StringComparison.OrdinalIgnoreCase))
+            && controlWord.Value.HasValue)
         {
             context.ChangeEncoding(controlWord.Value.Value, controlWord.SourceOffset);
         }
 
-        if (string.Equals(controlWord.Name, "bin", StringComparison.OrdinalIgnoreCase) &&
-            controlWord.Value.HasValue &&
-            controlWord.Value.Value < 0)
+        if (string.Equals(controlWord.Name, RtfControlWords.Bin, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue && controlWord.Value.Value < 0)
         {
             context.AddDiagnostic(
-                RtfDiagnosticSeverity.Error,
-                RtfDiagnosticCode.TextDegradation,
-                "Longueur de payload RTF négative.",
-                "Le contrôle est ignoré.",
-                RtfDiagnosticConstruction.Binary,
-                controlWord.SourceOffset);
+                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                "Longueur de payload RTF négative.", "Le contrôle est ignoré.",
+                RtfDiagnosticConstruction.Binary, controlWord.SourceOffset);
         }
 
-        if (string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase) &&
-            controlWord.Value.HasValue)
+        if (string.Equals(controlWord.Name, RtfControlWords.U, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue)
         {
             context.AddUnicodeValue(controlWord.Value.Value, controlWord.SourceOffset);
         }
 
-        if (!string.Equals(controlWord.Name, "bin", StringComparison.OrdinalIgnoreCase) ||
-            !controlWord.Value.HasValue)
+        if (!string.Equals(controlWord.Name, RtfControlWords.Bin, StringComparison.OrdinalIgnoreCase) || !controlWord.Value.HasValue)
         {
-            if (!KnownControlWords.Contains(controlWord.Name))
+            if (!RtfControlWords.KnownControlWords.Contains(controlWord.Name))
             {
                 context.AddDiagnostic(
-                    RtfDiagnosticSeverity.Warning,
-                    RtfDiagnosticCode.UnsupportedConstruction,
-                    "Control word RTF non pris en charge : " + controlWord.Name,
-                    "Le control word est ignoré.",
-                    RtfDiagnosticConstruction.ControlWord,
-                    controlWord.SourceOffset);
+                    RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+                    $"Control word RTF non pris en charge : {controlWord.Name}", "Le control word est ignoré.",
+                    RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
             }
         }
     }
@@ -136,21 +153,18 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
         context.DrainStreamDiagnostics();
         var controlSymbol = (RtfControlSymbolToken)token;
         context.FlushPendingUnicode(controlSymbol.SourceOffset);
+
         if (controlSymbol.Symbol != '\'')
         {
             context.FlushPendingHexBytes(controlSymbol.SourceOffset);
         }
 
-        if (controlSymbol.Symbol == '\'' &&
-            !controlSymbol.HexValue.HasValue)
+        if (controlSymbol.Symbol == '\'' && !controlSymbol.HexValue.HasValue)
         {
             context.AddDiagnostic(
-                RtfDiagnosticSeverity.Error,
-                RtfDiagnosticCode.TextDegradation,
-                "Séquence hexadécimale RTF invalide ou tronquée.",
-                "La séquence est ignorée.",
-                RtfDiagnosticConstruction.ControlSymbol,
-                controlSymbol.SourceOffset);
+                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                "Séquence hexadécimale RTF invalide ou tronquée.", "La séquence est ignorée.",
+                RtfDiagnosticConstruction.ControlSymbol, controlSymbol.SourceOffset);
         }
 
         if (controlSymbol.Symbol == '*')
@@ -158,8 +172,7 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
             context.Scopes.Peek().IsIgnored = true;
         }
 
-        if (controlSymbol.HexValue.HasValue &&
-            !context.IsCurrentScopeIgnored)
+        if (controlSymbol.HexValue.HasValue && !context.IsCurrentScopeIgnored)
         {
             context.AddHexByte((byte)controlSymbol.HexValue.Value);
         }
@@ -191,11 +204,8 @@ internal sealed class RtfBinaryHandler : IRtfTokenHandler
         context.DrainStreamDiagnostics();
         var binary = (RtfBinaryToken)token;
         context.AddDiagnostic(
-            RtfDiagnosticSeverity.Warning,
-            RtfDiagnosticCode.UnsupportedConstruction,
-            "Payload RTF binaire omis.",
-            "Le payload n'est pas ajouté au texte visible.",
-            RtfDiagnosticConstruction.Binary,
-            binary.SourceOffset);
+            RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+            "Payload RTF binaire omis.", "Le payload n'est pas ajouté au texte visible.",
+            RtfDiagnosticConstruction.Binary, binary.SourceOffset);
     }
 }

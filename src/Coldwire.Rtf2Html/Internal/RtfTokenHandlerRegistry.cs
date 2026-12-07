@@ -7,12 +7,11 @@ internal interface IRtfTokenHandler
 
 internal sealed class RtfTokenHandlerRegistry
 {
-    private readonly Dictionary<string, IRtfTokenHandler> _controlWords =
-        new Dictionary<string, IRtfTokenHandler>(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<char, IRtfTokenHandler> _controlSymbols =
-        [];
-    private readonly Dictionary<RtfTokenKind, IRtfTokenHandler> _fallbacks =
-        [];
+    private readonly Dictionary<string, IRtfTokenHandler> _controlWords = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly Dictionary<char, IRtfTokenHandler> _controlSymbols = [];
+
+    private readonly Dictionary<RtfTokenKind, IRtfTokenHandler> _fallbacks = [];
 
     internal RtfTokenHandlerRegistry()
     {
@@ -35,14 +34,12 @@ internal sealed class RtfTokenHandlerRegistry
 
     internal IRtfTokenHandler Resolve(RtfToken token)
     {
-        if (token is RtfControlWordToken controlWord &&
-            _controlWords.TryGetValue(controlWord.Name, out var controlWordHandler))
+        if (token is RtfControlWordToken controlWord && _controlWords.TryGetValue(controlWord.Name, out var controlWordHandler))
         {
             return controlWordHandler;
         }
 
-        if (token is RtfControlSymbolToken controlSymbol &&
-            _controlSymbols.TryGetValue(controlSymbol.Symbol, out var controlSymbolHandler))
+        if (token is RtfControlSymbolToken controlSymbol && _controlSymbols.TryGetValue(controlSymbol.Symbol, out var controlSymbolHandler))
         {
             return controlSymbolHandler;
         }
@@ -52,7 +49,6 @@ internal sealed class RtfTokenHandlerRegistry
             return fallbackHandler;
         }
 
-        throw new InvalidOperationException(
-            "Aucun handler RTF enregistré pour le type de token " + token.Kind + ".");
+        throw new InvalidOperationException("Aucun handler RTF enregistré pour le type de token " + token.Kind + ".");
     }
 }

@@ -10,9 +10,7 @@ internal static class RtfParser
         return Parse(source, new HashSet<RtfDiagnosticCode>());
     }
 
-    internal static RtfDocument Parse(
-        RtfSource source,
-        ISet<RtfDiagnosticCode> strictCodes)
+    internal static RtfDocument Parse(RtfSource source, ISet<RtfDiagnosticCode> strictCodes)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
         if (strictCodes == null) throw new ArgumentNullException(nameof(strictCodes));
@@ -23,23 +21,7 @@ internal static class RtfParser
         var controlWordHandler = new RtfControlWordHandler();
         var controlSymbolHandler = new RtfControlSymbolHandler();
 
-        foreach (var name in new[]
-        {
-            "rtf",
-            "ansi",
-            "ansicpg",
-            "cpg",
-            "uc",
-            "u",
-            "bin",
-            "fonttbl",
-            "f",
-            "deff",
-            "par",
-            "pard",
-            "plain",
-            "unknown"
-        })
+        foreach (var name in RtfControlWords.KnownControlWords)
         {
             registry.RegisterControlWord(name, controlWordHandler);
         }

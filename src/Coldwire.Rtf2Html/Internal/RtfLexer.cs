@@ -11,7 +11,6 @@ namespace Coldwire.Rtf2Html.Internal;
 /// Les backslashes suivis d'un autre caractère constituent un symbole.
 /// Les accolades délimitent les groupes.
 /// <c>\binN</c> exige une consommation exacte d'un payload.
-///
 /// Le lexer conserve les offsets pour permettre aux étapes suivantes d'associer un diagnostic à l'emplacement source.
 /// </remarks>
 internal sealed class RtfLexer
@@ -37,13 +36,13 @@ internal sealed class RtfLexer
     /// <summary>
     /// Énumère tous les jetons RTF de la source.
     /// </summary>
-    /// <returns>Une séquence paresseuse de jetons et de leur offset temporaire.</returns>
-    /// <exception cref="RtfLimitException">Le nombre temporaire de jetons dépasse 500 000.</exception>
     /// <remarks>
     /// La séquence reste paresseuse afin que les limites puissent être détectées pendant l'analyse.
     /// Elle ne convertit pas tout le résultat avant de traiter les données binaires.
     /// Le <see cref="RtfStreamReader"/> peut ainsi conserver les octets bruts.
     /// </remarks>
+    /// <returns>Une séquence paresseuse de jetons et de leur offset temporaire.</returns>
+    /// <exception cref="RtfLimitException">Le nombre temporaire de jetons dépasse 500 000.</exception>
     internal IEnumerable<RtfToken> ReadAll()
     {
         while (true)

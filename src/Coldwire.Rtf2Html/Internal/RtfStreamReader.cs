@@ -174,6 +174,7 @@ internal sealed class RtfStreamReader : TextReader
         {
             throw new ArgumentOutOfRangeException(nameof(count));
         }
+
         if (count > TemporarySizeLimit)
         {
             throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
@@ -237,8 +238,7 @@ internal sealed class RtfStreamReader : TextReader
             }
 
             var nextByte = _requeuedByte ?? _rawBytes.Peek();
-            if (_decoderHasPendingBytes &&
-                nextByte is (byte)'{' or (byte)'}' or (byte)'\\')
+            if (_decoderHasPendingBytes && nextByte is (byte)'{' or (byte)'}' or (byte)'\\')
             {
                 FlushDecoderAtBoundary();
             }
@@ -276,9 +276,7 @@ internal sealed class RtfStreamReader : TextReader
                 _decoderHasPendingBytes = false;
                 charsUsed = 1;
                 charBuffer[0] = '\uFFFD';
-                AddFallbackDiagnostic(
-                    "Séquence d'encodage invalide ou incomplète.",
-                    "La séquence est remplacée par U+FFFD.");
+                AddFallbackDiagnostic("Séquence d'encodage invalide ou incomplète.", "La séquence est remplacée par U+FFFD.");
             }
 
             if (charsUsed > 0)
@@ -291,6 +289,7 @@ internal sealed class RtfStreamReader : TextReader
                     {
                         character = '\u201D';
                     }
+
                     _characters.Enqueue(character);
                 }
             }
@@ -337,9 +336,7 @@ internal sealed class RtfStreamReader : TextReader
         {
             charsUsed = 1;
             charBuffer[0] = '\uFFFD';
-            AddFallbackDiagnostic(
-                "Séquence d'encodage incomplète en fin de flux.",
-                "La séquence est remplacée par U+FFFD.");
+            AddFallbackDiagnostic("Séquence d'encodage incomplète en fin de flux.", "La séquence est remplacée par U+FFFD.");
         }
 
         if (charsUsed == 0)
@@ -383,9 +380,7 @@ internal sealed class RtfStreamReader : TextReader
             _decoderHasPendingBytes = false;
             charsUsed = 1;
             charBuffer[0] = '\uFFFD';
-            AddFallbackDiagnostic(
-                "Séquence d'encodage incomplète à une frontière RTF.",
-                "La séquence est remplacée par U+FFFD.");
+            AddFallbackDiagnostic("Séquence d'encodage incomplète à une frontière RTF.", "La séquence est remplacée par U+FFFD.");
         }
 
         for (var index = 0; index < charsUsed; index++)
@@ -401,12 +396,9 @@ internal sealed class RtfStreamReader : TextReader
     private void AddFallbackDiagnostic(string message, string action)
     {
         _diagnostics.Add(new RtfDiagnostic(
-            RtfDiagnosticSeverity.Error,
-            RtfDiagnosticCode.TextDegradation,
-            message,
-            action,
-            RtfDiagnosticConstruction.Stream,
-            SourceOffset));
+            RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+            message, action,
+            RtfDiagnosticConstruction.Stream, SourceOffset));
     }
 
 
