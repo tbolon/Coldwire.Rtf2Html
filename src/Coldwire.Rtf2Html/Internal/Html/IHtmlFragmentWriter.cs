@@ -2,6 +2,7 @@ namespace Coldwire.Rtf2Html.Internal;
 
 internal interface IHtmlFragmentWriter
 {
+    HtmlFragmentResult GetResult();
     void WriteDocumentStart();
     void WriteDocumentEnd();
     void WriteParagraphStart();

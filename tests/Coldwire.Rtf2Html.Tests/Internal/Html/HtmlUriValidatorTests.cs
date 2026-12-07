@@ -57,4 +57,16 @@ public sealed class HtmlUriValidatorTests
             out var normalized));
         Assert.Equal("/images/photo.png", normalized);
     }
+
+    [Theory]
+    [InlineData("mailto:")]
+    [InlineData("mailto://evil.com")]
+    [InlineData("mailto:http://evil.com")]
+    [InlineData("mailto:not-an-address")]
+    public void HtmlUriValidator_RejectsMalformedMailtoUris(string value)
+    {
+        Assert.False(HtmlUriValidator.TryValidate(
+            new HtmlUri(value, HtmlUriContext.Link),
+            out _));
+    }
 }

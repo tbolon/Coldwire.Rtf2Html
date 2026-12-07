@@ -19,7 +19,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
     internal IReadOnlyList<HtmlDiagnostic> Diagnostics =>
         Array.AsReadOnly(_diagnostics.ToArray());
 
-    internal HtmlFragmentResult GetResult()
+    public HtmlFragmentResult GetResult()
     {
         return new HtmlFragmentResult(_fragment.ToString(), Diagnostics);
     }
@@ -40,6 +40,16 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
                 "La fin de document est ignorée.",
                 HtmlDiagnosticConstruction.SemanticTree);
             return;
+        }
+
+        if (_openTags.Count > 0)
+        {
+            AddDiagnostic(
+                HtmlDiagnosticSeverity.Error,
+                HtmlDiagnosticCode.MalformedSemanticTree,
+                "Le document se termine avec des balises ouvertes.",
+                "Les balises ouvertes sont fermées lors de la finalisation.",
+                HtmlDiagnosticConstruction.SemanticTree);
         }
 
         while (_openTags.Count > 0)
@@ -90,6 +100,35 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (text is null)
         {
             throw new ArgumentNullException(nameof(text));
+        }
+
+        if (_openTags.Count > 0 &&
+            (_openTags.Peek() == "table" ||
+             _openTags.Peek() == "thead" ||
+             _openTags.Peek() == "tbody" ||
+             _openTags.Peek() == "tr"))
+        {
+            AddDiagnostic(
+                HtmlDiagnosticSeverity.Error,
+                HtmlDiagnosticCode.MalformedSemanticTree,
+                "Texte placé directement sous une structure de tableau.",
+                "Le texte est omis.",
+                HtmlDiagnosticConstruction.SemanticTree);
+            return;
+        }
+
+        const HtmlTextCharacteristics allowedCharacteristics =
+            HtmlTextCharacteristics.Bold |
+            HtmlTextCharacteristics.Italic |
+            HtmlTextCharacteristics.Underline;
+        if ((characteristics & ~allowedCharacteristics) != 0)
+        {
+            AddDiagnostic(
+                HtmlDiagnosticSeverity.Warning,
+                HtmlDiagnosticCode.UnsupportedStyle,
+                "Une ou plusieurs caractéristiques de texte sont non prises en charge.",
+                "Les caractéristiques non prises en charge sont ignorées.",
+                HtmlDiagnosticConstruction.Style);
         }
 
         var encoded = HtmlEncoders.EncodeText(text, out var invalidCount);
@@ -159,7 +198,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
 
         _linkStates.Push(true);
         var attribute = HtmlEncoders.EncodeAttribute(normalized ?? string.Empty, out _);
-        PushTag("a");
+        _openTags.Push("a");
         WriteLiteral("<a href=\"" + attribute + "\">");
     }
 

@@ -79,7 +79,70 @@ public sealed class HtmlSemanticRendererTests
             diagnostic.Code == HtmlDiagnosticCode.UnsupportedTag);
     }
 
+    [Fact]
+    public void HtmlSemanticRenderer_FieldReplacementAddsDiagnostic()
+    {
+        using var output = new StringWriter();
+        var writer = new DirectHtmlFragmentWriter(output);
+        var renderer = new HtmlSemanticRenderer(writer);
+        var document = new HtmlDocument(new HtmlBlock[]
+        {
+            new HtmlParagraph(new HtmlInline[]
+            {
+                new HtmlField("remplacé", "field-code", true),
+            }),
+        });
+
+        var result = renderer.Render(document);
+
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == HtmlDiagnosticCode.FieldReplacementApplied);
+    }
+
+    [Fact]
+    public void HtmlSemanticRenderer_ReturnsResultFromAnyWriterImplementation()
+    {
+        var writer = new CapturingHtmlFragmentWriter();
+        var renderer = new HtmlSemanticRenderer(writer);
+        var document = new HtmlDocument(Array.Empty<HtmlBlock>());
+
+        var result = renderer.Render(document);
+
+        Assert.Equal("writer-result", result.Html);
+    }
+
     private sealed class UnknownInline : HtmlInline
     {
+    }
+
+    private sealed class CapturingHtmlFragmentWriter : IHtmlFragmentWriter
+    {
+        public HtmlFragmentResult GetResult()
+        {
+            return new HtmlFragmentResult("writer-result", Array.Empty<HtmlDiagnostic>());
+        }
+
+        public void WriteDocumentStart() { }
+        public void WriteDocumentEnd() { }
+        public void WriteParagraphStart() { }
+        public void WriteParagraphEnd() { }
+        public void WriteHeadingStart(int level) { }
+        public void WriteHeadingEnd(int level) { }
+        public void WriteText(string text, HtmlTextCharacteristics characteristics) { }
+        public void WriteLineBreak() { }
+        public void WriteLinkStart(HtmlUri uri) { }
+        public void WriteLinkEnd() { }
+        public void WriteListStart(bool isOrdered) { }
+        public void WriteListEnd(bool isOrdered) { }
+        public void WriteListItemStart() { }
+        public void WriteListItemEnd() { }
+        public void WriteTableStart() { }
+        public void WriteTableEnd() { }
+        public void WriteTableRowStart() { }
+        public void WriteTableRowEnd() { }
+        public void WriteTableCellStart(bool isHeader) { }
+        public void WriteTableCellEnd(bool isHeader) { }
+        public void WriteImage(HtmlImage image) { }
+        public void WriteDiagnosticReplacement(string replacement) { }
     }
 }

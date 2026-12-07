@@ -49,8 +49,20 @@ internal static class HtmlUriValidator
                 value.IndexOf('&') < 0 &&
                 value.IndexOf('#') < 0)
             {
-                normalizedValue = value;
-                return true;
+                var recipient = value.Substring(value.IndexOf(':') + 1);
+                var atIndex = recipient.IndexOf('@');
+                if (atIndex > 0 &&
+                    atIndex == recipient.LastIndexOf('@') &&
+                    atIndex < recipient.Length - 1 &&
+                    recipient.IndexOf('/') < 0 &&
+                    recipient.IndexOf(':') < 0 &&
+                    recipient.StartsWith("//", StringComparison.Ordinal) == false)
+                {
+                    normalizedValue = value;
+                    return true;
+                }
+
+                return false;
             }
 
             return false;

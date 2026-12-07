@@ -37,6 +37,11 @@ public sealed class IHtmlFragmentWriterContractTests
     {
         internal int CallCount { get; private set; }
 
+        public HtmlFragmentResult GetResult()
+        {
+            return new HtmlFragmentResult(string.Empty, Array.Empty<HtmlDiagnostic>());
+        }
+
         public void WriteDocumentStart() => CallCount++;
         public void WriteDocumentEnd() => CallCount++;
         public void WriteParagraphStart() => CallCount++;

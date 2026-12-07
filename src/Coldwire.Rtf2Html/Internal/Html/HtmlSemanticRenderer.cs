@@ -26,16 +26,11 @@ internal sealed class HtmlSemanticRenderer
 
         _writer.WriteDocumentEnd();
 
-        if (_writer is DirectHtmlFragmentWriter directWriter)
-        {
-            var directResult = directWriter.GetResult();
-            var merged = new List<HtmlDiagnostic>();
-            merged.AddRange(directResult.Diagnostics);
-            merged.AddRange(_diagnostics);
-            return new HtmlFragmentResult(directResult.Html, merged);
-        }
-
-        return new HtmlFragmentResult(string.Empty, _diagnostics);
+        var writerResult = _writer.GetResult();
+        var merged = new List<HtmlDiagnostic>();
+        merged.AddRange(writerResult.Diagnostics);
+        merged.AddRange(_diagnostics);
+        return new HtmlFragmentResult(writerResult.Html, merged);
     }
 
     private void RenderBlock(HtmlBlock block)
@@ -136,6 +131,13 @@ internal sealed class HtmlSemanticRenderer
             case HtmlField field:
                 if (field.ReplacementApplied)
                 {
+                    _diagnostics.Add(new HtmlDiagnostic(
+                        HtmlDiagnosticSeverity.Warning,
+                        HtmlDiagnosticCode.FieldReplacementApplied,
+                        "Le résultat visible d'un champ a été remplacé.",
+                        "Le texte de remplacement est écrit.",
+                        HtmlDiagnosticConstruction.Field,
+                        null));
                     _writer.WriteDiagnosticReplacement(field.VisibleText);
                 }
                 else

@@ -22,6 +22,23 @@ public sealed class DirectHtmlFragmentWriterSecurityTests
         Assert.DoesNotContain("style=", writer.GetResult().Html, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void DirectHtmlFragmentWriter_DiagnosesUnsupportedStyleFlags()
+    {
+        using var output = new StringWriter();
+        var writer = new DirectHtmlFragmentWriter(output);
+
+        writer.WriteDocumentStart();
+        writer.WriteParagraphStart();
+        writer.WriteText("texte", (HtmlTextCharacteristics)64);
+        writer.WriteParagraphEnd();
+        writer.WriteDocumentEnd();
+
+        Assert.Equal("<p>texte</p>", writer.GetResult().Html);
+        Assert.Contains(writer.Diagnostics, diagnostic =>
+            diagnostic.Code == HtmlDiagnosticCode.UnsupportedStyle);
+    }
+
     [Theory]
     [InlineData("https://example.org")]
     [InlineData("http://example.org")]
@@ -42,6 +59,7 @@ public sealed class DirectHtmlFragmentWriterSecurityTests
         writer.WriteDocumentEnd();
 
         Assert.Contains("href=", writer.GetResult().Html);
+        Assert.DoesNotContain("<a><a", writer.GetResult().Html);
         Assert.DoesNotContain(writer.Diagnostics, diagnostic =>
             diagnostic.Code == HtmlDiagnosticCode.UnsafeUri);
     }
