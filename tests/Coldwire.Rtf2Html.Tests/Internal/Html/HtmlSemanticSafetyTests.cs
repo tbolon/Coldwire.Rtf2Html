@@ -84,6 +84,7 @@ public sealed class HtmlSemanticSafetyTests
         writer.WriteTableEnd();
         writer.WriteDocumentEnd();
 
+        Assert.DoesNotContain("texte", writer.GetResult().Html);
         Assert.Contains(writer.Diagnostics, diagnostic =>
             diagnostic.Code == HtmlDiagnosticCode.MalformedSemanticTree);
     }

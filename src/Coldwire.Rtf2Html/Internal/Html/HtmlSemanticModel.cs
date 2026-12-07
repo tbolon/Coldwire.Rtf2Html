@@ -15,6 +15,9 @@ internal enum HtmlUriContext
     Image,
 }
 
+/// <summary>
+/// Représente une URI HTML typée avec son contexte d'utilisation.
+/// </summary>
 internal sealed class HtmlUri
 {
     internal HtmlUri(string value, HtmlUriContext context)
@@ -27,6 +30,9 @@ internal sealed class HtmlUri
     internal HtmlUriContext Context { get; }
 }
 
+/// <summary>
+/// Représente une image sémantique portant une URI et un texte alternatif.
+/// </summary>
 internal sealed class HtmlImage : HtmlInline
 {
     internal HtmlImage(HtmlUri uri, string altText)
@@ -39,14 +45,23 @@ internal sealed class HtmlImage : HtmlInline
     internal string AltText { get; }
 }
 
+/// <summary>
+/// Base des blocs de contenu sémantique sans représentation HTML pré-sérialisée.
+/// </summary>
 internal abstract class HtmlBlock
 {
 }
 
+/// <summary>
+/// Base des éléments inline sémantiques.
+/// </summary>
 internal abstract class HtmlInline
 {
 }
 
+/// <summary>
+/// Contient les blocs racines d'un document sémantique.
+/// </summary>
 internal sealed class HtmlDocument
 {
     internal HtmlDocument(IReadOnlyList<HtmlBlock> blocks)
@@ -79,6 +94,9 @@ internal sealed class HtmlDocument
     }
 }
 
+/// <summary>
+/// Représente un paragraphe de contenu inline.
+/// </summary>
 internal sealed class HtmlParagraph : HtmlBlock
 {
     internal HtmlParagraph(IReadOnlyList<HtmlInline> inlines)
@@ -110,6 +128,9 @@ internal sealed class HtmlParagraph : HtmlBlock
     }
 }
 
+/// <summary>
+/// Représente un titre dont le niveau est compris entre un et six.
+/// </summary>
 internal sealed class HtmlHeading : HtmlBlock
 {
     internal HtmlHeading(int level, IReadOnlyList<HtmlInline> inlines)
@@ -127,10 +148,16 @@ internal sealed class HtmlHeading : HtmlBlock
     internal IReadOnlyList<HtmlInline> Inlines { get; }
 }
 
+/// <summary>
+/// Représente un saut de ligne explicite.
+/// </summary>
 internal sealed class HtmlLineBreak : HtmlInline
 {
 }
 
+/// <summary>
+/// Représente du texte visible déjà décodé.
+/// </summary>
 internal sealed class HtmlText : HtmlInline
 {
     internal HtmlText(string text)
@@ -141,6 +168,9 @@ internal sealed class HtmlText : HtmlInline
     internal string Text { get; }
 }
 
+/// <summary>
+/// Applique des caractéristiques autorisées à une liste d'inlines.
+/// </summary>
 internal sealed class HtmlRun : HtmlInline
 {
     internal HtmlRun(IReadOnlyList<HtmlInline> inlines, HtmlTextCharacteristics characteristics)
@@ -153,6 +183,9 @@ internal sealed class HtmlRun : HtmlInline
     internal HtmlTextCharacteristics Characteristics { get; }
 }
 
+/// <summary>
+/// Représente un lien sémantique portant une URI.
+/// </summary>
 internal sealed class HtmlLink : HtmlInline
 {
     internal HtmlLink(HtmlUri uri, IReadOnlyList<HtmlInline> inlines)
@@ -165,6 +198,9 @@ internal sealed class HtmlLink : HtmlInline
     internal IReadOnlyList<HtmlInline> Inlines { get; }
 }
 
+/// <summary>
+/// Représente une liste ordonnée ou non ordonnée.
+/// </summary>
 internal sealed class HtmlList : HtmlBlock
 {
     internal HtmlList(bool isOrdered, IReadOnlyList<HtmlListItem> items)
@@ -193,6 +229,9 @@ internal sealed class HtmlList : HtmlBlock
     internal IReadOnlyList<HtmlListItem> Items { get; }
 }
 
+/// <summary>
+/// Représente un élément de liste contenant des blocs sémantiques.
+/// </summary>
 internal sealed class HtmlListItem : HtmlBlock
 {
     internal HtmlListItem(IReadOnlyList<HtmlBlock> blocks)
@@ -219,6 +258,9 @@ internal sealed class HtmlListItem : HtmlBlock
     internal IReadOnlyList<HtmlBlock> Blocks { get; }
 }
 
+/// <summary>
+/// Représente une table simple composée de lignes.
+/// </summary>
 internal sealed class HtmlTable : HtmlBlock
 {
     internal HtmlTable(IReadOnlyList<HtmlTableRow> rows)
@@ -245,6 +287,9 @@ internal sealed class HtmlTable : HtmlBlock
     internal IReadOnlyList<HtmlTableRow> Rows { get; }
 }
 
+/// <summary>
+/// Représente une ligne de table.
+/// </summary>
 internal sealed class HtmlTableRow : HtmlBlock
 {
     internal HtmlTableRow(IReadOnlyList<HtmlTableCellBase> cells)
@@ -271,6 +316,9 @@ internal sealed class HtmlTableRow : HtmlBlock
     internal IReadOnlyList<HtmlTableCellBase> Cells { get; }
 }
 
+/// <summary>
+/// Base commune des cellules de table.
+/// </summary>
 internal abstract class HtmlTableCellBase : HtmlBlock
 {
     internal HtmlTableCellBase(IReadOnlyList<HtmlInline> inlines)
@@ -281,6 +329,9 @@ internal abstract class HtmlTableCellBase : HtmlBlock
     internal IReadOnlyList<HtmlInline> Inlines { get; }
 }
 
+/// <summary>
+/// Représente une cellule d'en-tête de table.
+/// </summary>
 internal sealed class HtmlTableHeaderCell : HtmlTableCellBase
 {
     internal HtmlTableHeaderCell(IReadOnlyList<HtmlInline> inlines)
@@ -289,6 +340,9 @@ internal sealed class HtmlTableHeaderCell : HtmlTableCellBase
     }
 }
 
+/// <summary>
+/// Représente une cellule de données de table.
+/// </summary>
 internal sealed class HtmlTableCell : HtmlTableCellBase
 {
     internal HtmlTableCell(IReadOnlyList<HtmlInline> inlines)

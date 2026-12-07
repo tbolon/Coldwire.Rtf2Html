@@ -2,12 +2,19 @@ using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Écrit directement un fragment HTML autorisé sur un <see cref="TextWriter"/>.
+/// </summary>
+/// <remarks>
+/// Les piles, diagnostics et buffers appartiennent à l'instance. Une même instance n'est pas destinée aux appels concurrents.
+/// Le writer fourni reste ouvert après utilisation.
+/// </remarks>
 internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
 {
     private readonly TextWriter _output;
     private readonly StringBuilder _fragment = new();
     private readonly List<HtmlDiagnostic> _diagnostics = new();
-    private readonly Stack<string> _openTags = new();
+    private readonly Stack<HtmlTag> _openTags = new();
     private readonly Stack<bool> _linkStates = new();
     private bool _documentStarted;
 
@@ -55,18 +62,18 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         while (_openTags.Count > 0)
         {
             var tag = _openTags.Pop();
-            WriteLiteral($"</{tag}>");
+            WriteLiteral(tag.Close);
         }
     }
 
     public void WriteParagraphStart()
     {
-        PushTag("p");
+        PushTag(HtmlTags.Paragraph);
     }
 
     public void WriteParagraphEnd()
     {
-        PopTag("p");
+        PopTag(HtmlTags.Paragraph);
     }
 
     public void WriteHeadingStart(int level)
@@ -82,7 +89,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             return;
         }
 
-        PushTag("h" + level.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        PushTag(HtmlTags.GetHeading(level));
     }
 
     public void WriteHeadingEnd(int level)
@@ -92,7 +99,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             return;
         }
 
-        PopTag("h" + level.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        PopTag(HtmlTags.GetHeading(level));
     }
 
     public void WriteText(string text, HtmlTextCharacteristics characteristics)
@@ -103,10 +110,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         }
 
         if (_openTags.Count > 0 &&
-            (_openTags.Peek() == "table" ||
-             _openTags.Peek() == "thead" ||
-             _openTags.Peek() == "tbody" ||
-             _openTags.Peek() == "tr"))
+            (_openTags.Peek().Name is "Table" or "TableHead" or "TableBody" or "TableRow"))
         {
             AddDiagnostic(
                 HtmlDiagnosticSeverity.Error,
@@ -148,38 +152,42 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             return;
         }
 
-        var wraps = new List<string>();
         if ((characteristics & HtmlTextCharacteristics.Bold) != 0)
         {
-            wraps.Add("strong");
+            WriteLiteral(HtmlTags.Strong.Open);
         }
 
         if ((characteristics & HtmlTextCharacteristics.Italic) != 0)
         {
-            wraps.Add("em");
+            WriteLiteral(HtmlTags.Emphasis.Open);
         }
 
         if ((characteristics & HtmlTextCharacteristics.Underline) != 0)
         {
-            wraps.Add("u");
-        }
-
-        foreach (var tag in wraps)
-        {
-            WriteLiteral("<" + tag + ">");
+            WriteLiteral(HtmlTags.Underline.Open);
         }
 
         WriteLiteral(encoded);
 
-        for (var index = wraps.Count - 1; index >= 0; index--)
+        if ((characteristics & HtmlTextCharacteristics.Underline) != 0)
         {
-            WriteLiteral("</" + wraps[index] + ">");
+            WriteLiteral(HtmlTags.Underline.Close);
+        }
+
+        if ((characteristics & HtmlTextCharacteristics.Italic) != 0)
+        {
+            WriteLiteral(HtmlTags.Emphasis.Close);
+        }
+
+        if ((characteristics & HtmlTextCharacteristics.Bold) != 0)
+        {
+            WriteLiteral(HtmlTags.Strong.Close);
         }
     }
 
     public void WriteLineBreak()
     {
-        WriteLiteral("<br />");
+        WriteLiteral(HtmlTags.LineBreak.Empty);
     }
 
     public void WriteLinkStart(HtmlUri uri)
@@ -198,7 +206,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
 
         _linkStates.Push(true);
         var attribute = HtmlEncoders.EncodeAttribute(normalized ?? string.Empty, out _);
-        _openTags.Push("a");
+        _openTags.Push(HtmlTags.Link);
         WriteLiteral("<a href=\"" + attribute + "\">");
     }
 
@@ -218,58 +226,58 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         var isRendered = _linkStates.Pop();
         if (isRendered)
         {
-            PopTag("a");
+            PopTag(HtmlTags.Link);
         }
     }
 
     public void WriteListStart(bool isOrdered)
     {
-        PushTag(isOrdered ? "ol" : "ul");
+        PushTag(isOrdered ? HtmlTags.OrderedList : HtmlTags.UnorderedList);
     }
 
     public void WriteListEnd(bool isOrdered)
     {
-        PopTag(isOrdered ? "ol" : "ul");
+        PopTag(isOrdered ? HtmlTags.OrderedList : HtmlTags.UnorderedList);
     }
 
     public void WriteListItemStart()
     {
-        PushTag("li");
+        PushTag(HtmlTags.ListItem);
     }
 
     public void WriteListItemEnd()
     {
-        PopTag("li");
+        PopTag(HtmlTags.ListItem);
     }
 
     public void WriteTableStart()
     {
-        PushTag("table");
+        PushTag(HtmlTags.Table);
     }
 
     public void WriteTableEnd()
     {
-        PopTag("table");
+        PopTag(HtmlTags.Table);
     }
 
     public void WriteTableRowStart()
     {
-        PushTag("tr");
+        PushTag(HtmlTags.TableRow);
     }
 
     public void WriteTableRowEnd()
     {
-        PopTag("tr");
+        PopTag(HtmlTags.TableRow);
     }
 
     public void WriteTableCellStart(bool isHeader)
     {
-        PushTag(isHeader ? "th" : "td");
+        PushTag(isHeader ? HtmlTags.TableHeaderCell : HtmlTags.TableCell);
     }
 
     public void WriteTableCellEnd(bool isHeader)
     {
-        PopTag(isHeader ? "th" : "td");
+        PopTag(isHeader ? HtmlTags.TableHeaderCell : HtmlTags.TableCell);
     }
 
     public void WriteImage(HtmlImage image)
@@ -333,13 +341,13 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         WriteLiteral(encoded);
     }
 
-    private void PushTag(string tag)
+    private void PushTag(HtmlTag tag)
     {
         _openTags.Push(tag);
-        WriteLiteral("<" + tag + ">");
+        WriteLiteral(tag.Open);
     }
 
-    private void PopTag(string tag)
+    private void PopTag(HtmlTag tag)
     {
         if (_openTags.Count == 0)
         {
@@ -353,7 +361,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         }
 
         var current = _openTags.Peek();
-        if (!string.Equals(current, tag, StringComparison.Ordinal))
+        if (!string.Equals(current.Name, tag.Name, StringComparison.Ordinal))
         {
             AddDiagnostic(
                 HtmlDiagnosticSeverity.Error,
@@ -365,7 +373,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         }
 
         _openTags.Pop();
-        WriteLiteral("</" + tag + ">");
+        WriteLiteral(tag.Close);
     }
 
     private void WriteLiteral(string value)

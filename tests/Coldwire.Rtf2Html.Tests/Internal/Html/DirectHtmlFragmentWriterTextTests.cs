@@ -61,6 +61,29 @@ public sealed class DirectHtmlFragmentWriterTextTests
         Assert.False(trackingWriter.IsDisposed);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public void DirectHtmlFragmentWriter_RejectsHeadingLevelsOutsideOneThroughSix(int level)
+    {
+        using var output = new StringWriter();
+        var writer = new DirectHtmlFragmentWriter(output);
+
+        writer.WriteDocumentStart();
+        writer.WriteHeadingStart(level);
+        writer.WriteText("interdit", HtmlTextCharacteristics.None);
+        writer.WriteHeadingEnd(level);
+        writer.WriteDocumentEnd();
+
+        var html = writer.GetResult().Html;
+        Assert.DoesNotContain("<h0>", html);
+        Assert.DoesNotContain("<h7>", html);
+        Assert.Equal("interdit", html);
+        Assert.Contains(writer.Diagnostics, diagnostic =>
+            diagnostic.Code == HtmlDiagnosticCode.MalformedSemanticTree &&
+            diagnostic.Construction == HtmlDiagnosticConstruction.Tag);
+    }
+
     private sealed class TrackingTextWriter : StringWriter
     {
         internal bool IsDisposed { get; private set; }

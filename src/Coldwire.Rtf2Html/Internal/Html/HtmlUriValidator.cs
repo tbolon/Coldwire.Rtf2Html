@@ -1,5 +1,8 @@
 namespace Coldwire.Rtf2Html.Internal;
 
+/// <summary>
+/// Valide les URI selon leur contexte de lien ou d'image.
+/// </summary>
 internal static class HtmlUriValidator
 {
     internal static bool TryValidate(HtmlUri uri, out string? normalizedValue)

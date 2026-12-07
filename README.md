@@ -32,6 +32,7 @@ TODO : ajouter un exemple une fois le nom et les signatures de l'API publique st
 - [Introduction et historique](docs/introduction.md)
 - [Exigences produit](docs/requirements.md)
 - [Architecture](docs/architecture.md)
+- [Writer HTML interne](docs/html-writer.md)
 
 ## Périmètre
 

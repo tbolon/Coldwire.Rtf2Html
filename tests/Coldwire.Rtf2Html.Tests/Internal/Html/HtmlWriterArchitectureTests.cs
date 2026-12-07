@@ -44,5 +44,75 @@ public sealed class HtmlWriterArchitectureTests
                 parameter.ParameterType == typeof(string) &&
                 parameter.Name?.Contains("style", StringComparison.OrdinalIgnoreCase) == true);
         }
+
+        Assert.DoesNotContain(typeof(IHtmlFragmentWriter).GetMethods(),
+            method => method.Name is "WriteTheadStart" or "WriteTheadEnd" or "WriteTbodyStart" or "WriteTbodyEnd");
+    }
+
+    [Fact]
+    public void DirectHtmlFragmentWriter_DoesNotUseFrequentTagConcatenations()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null &&
+            !File.Exists(Path.Combine(directory.FullName, "Coldwire.Rtf2Html.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        var sourcePath = Path.Combine(
+            directory!.FullName,
+            "src",
+            "Coldwire.Rtf2Html",
+            "Internal",
+            "Html",
+            "DirectHtmlFragmentWriter.cs");
+        var source = File.ReadAllText(sourcePath);
+
+        Assert.DoesNotContain("\"<\" + tag + \">\"", source);
+        Assert.DoesNotContain("\"</\" + tag + \">\"", source);
+        Assert.DoesNotContain("\"h\" + level.ToString(", source);
+        Assert.DoesNotContain("new List<string>", source);
+    }
+
+    [Fact]
+    public void HtmlWriterTypes_AreDocumentedInXml()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null &&
+            !File.Exists(Path.Combine(directory.FullName, "Coldwire.Rtf2Html.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        var xmlPath = Path.Combine(
+            directory!.FullName,
+            "src",
+            "Coldwire.Rtf2Html",
+            "bin",
+            "Release",
+            "net8.0",
+            "Coldwire.Rtf2Html.xml");
+
+        Assert.True(File.Exists(xmlPath), "The net8.0 XML documentation file is missing.");
+        var xml = File.ReadAllText(xmlPath);
+
+        foreach (var typeName in new[]
+        {
+            "IHtmlFragmentWriter",
+            "DirectHtmlFragmentWriter",
+            "HtmlEncoders",
+            "HtmlUriValidator",
+            "HtmlDiagnostic",
+            "HtmlFragmentResult",
+            "HtmlTags",
+            "HtmlTag",
+        })
+        {
+            Assert.Contains(
+                $"T:Coldwire.Rtf2Html.Internal.{typeName}",
+                xml);
+        }
     }
 }
