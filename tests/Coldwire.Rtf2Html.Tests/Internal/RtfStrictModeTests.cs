@@ -1,4 +1,5 @@
 using Xunit;
+using System.Text;
 
 namespace Coldwire.Rtf2Html.Internal;
 
@@ -31,5 +32,23 @@ public sealed class RtfStrictModeTests
             strictCodes);
 
         Assert.Equal("Bonjour", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_StrictStreamDegradationFailsDuringReadingBeforeLaterText()
+    {
+        var prefix = Encoding.ASCII.GetBytes(@"{\rtf1\ansi ");
+        var malformed = new byte[] { 0xe2, 0x28, 0xa1 };
+        var suffix = Encoding.ASCII.GetBytes(" LaterText}");
+        using var stream = new MemoryStream(prefix.Concat(malformed).Concat(suffix).ToArray());
+        var strictCodes = new HashSet<RtfDiagnosticCode>
+        {
+            RtfDiagnosticCode.TextDegradation,
+        };
+
+        var exception = Assert.Throws<RtfStrictModeException>(
+            () => RtfParser.Parse(new RtfSource(stream), strictCodes));
+
+        Assert.Equal(RtfDiagnosticConstruction.Stream, exception.Diagnostic.Construction);
     }
 }

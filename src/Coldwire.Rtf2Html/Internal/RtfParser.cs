@@ -28,7 +28,8 @@ internal static class RtfParser
         "deff",
         "par",
         "pard",
-        "plain"
+        "plain",
+        "unknown"
     };
 
     /// <summary>
@@ -104,8 +105,28 @@ internal static class RtfParser
         var visibleText = new StringBuilder();
         var unicodeFallbackCount = 1;
         var unicodeFallback = 0;
-        var textEncoding = Encoding.GetEncoding("iso-8859-1");
+        int? pendingHighSurrogate = null;
+        int? pendingHighSurrogateOffset = null;
+        var textEncoding = CreateStrictEncoding(Encoding.GetEncoding("iso-8859-1"));
         var pendingHexBytes = new List<byte>();
+
+        void AddIsolatedHighSurrogateDiagnostic(int? sourceOffset)
+        {
+            if (!pendingHighSurrogate.HasValue)
+            {
+                return;
+            }
+
+            AddDiagnostic(
+                RtfDiagnosticSeverity.Error,
+                RtfDiagnosticCode.TextDegradation,
+                "Surrogate Unicode isolé dans la séquence \\u.",
+                "Le surrogate est remplacé par U+FFFD.",
+                RtfDiagnosticConstruction.Unicode,
+                pendingHighSurrogateOffset ?? sourceOffset);
+            pendingHighSurrogate = null;
+            pendingHighSurrogateOffset = null;
+        }
 
         void FlushPendingHexBytes(int? sourceOffset)
         {
@@ -114,12 +135,14 @@ internal static class RtfParser
                 return;
             }
 
-            var decoded = textEncoding.GetString(pendingHexBytes.ToArray());
-            pendingHexBytes.Clear();
-            visibleText.Append(decoded);
-
-            if (decoded.Contains('\uFFFD'))
+            string decoded;
+            try
             {
+                decoded = textEncoding.GetString(pendingHexBytes.ToArray());
+            }
+            catch (DecoderFallbackException)
+            {
+                decoded = "\uFFFD";
                 AddDiagnostic(
                     RtfDiagnosticSeverity.Error,
                     RtfDiagnosticCode.TextDegradation,
@@ -128,16 +151,33 @@ internal static class RtfParser
                     RtfDiagnosticConstruction.ControlSymbol,
                     sourceOffset);
             }
+            pendingHexBytes.Clear();
+            visibleText.Append(decoded);
         }
 
         foreach (var token in lexer.ReadAll())
         {
+            if (source.Reader is RtfStreamReader streamReaderWithDiagnostics)
+            {
+                foreach (var diagnostic in streamReaderWithDiagnostics.DrainDiagnostics())
+                {
+                    AddDiagnostic(
+                        diagnostic.Severity ?? RtfDiagnosticSeverity.Error,
+                        diagnostic.Code ?? RtfDiagnosticCode.TextDegradation,
+                        diagnostic.Message,
+                        diagnostic.Action,
+                        diagnostic.Construction ?? RtfDiagnosticConstruction.Stream,
+                        diagnostic.SourceOffset);
+                }
+            }
+
             var group = stack.Peek();
 
             switch (token)
             {
                 case RtfGroupStartToken:
                     FlushPendingHexBytes(token.SourceOffset);
+                    AddIsolatedHighSurrogateDiagnostic(token.SourceOffset);
                     if (stack.Count > TemporaryDepthLimit)
                     {
                         throw new RtfLimitException("La limite temporaire de 256 niveaux de groupes a été dépassée.");
@@ -154,6 +194,7 @@ internal static class RtfParser
 
                 case RtfGroupEndToken:
                     FlushPendingHexBytes(token.SourceOffset);
+                    AddIsolatedHighSurrogateDiagnostic(token.SourceOffset);
                     if (stack.Count > 1)
                     {
                         stack.Pop();
@@ -163,6 +204,11 @@ internal static class RtfParser
                 case RtfControlWordToken controlWord:
                     FlushPendingHexBytes(controlWord.SourceOffset);
                     group.Tokens.Add(controlWord);
+
+                    if (!string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddIsolatedHighSurrogateDiagnostic(controlWord.SourceOffset);
+                    }
 
                     if (string.Equals(controlWord.Name, "fonttbl", StringComparison.OrdinalIgnoreCase))
                     {
@@ -229,23 +275,58 @@ internal static class RtfParser
 
                     if (string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase) &&
                         controlWord.Value.HasValue &&
-                        IsWithinUnicodeRange(controlWord.Value.Value) &&
                         !IsIgnored(group))
                     {
-                        visibleText.Append(char.ConvertFromUtf32(controlWord.Value.Value));
-                        unicodeFallback = unicodeFallbackCount;
-                    }
-                    else if (string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase) &&
-                        controlWord.Value.HasValue &&
-                        !IsWithinUnicodeRange(controlWord.Value.Value))
-                    {
-                        AddDiagnostic(
-                            RtfDiagnosticSeverity.Error,
-                            RtfDiagnosticCode.TextDegradation,
-                            "Valeur Unicode RTF hors limites.",
-                            "La valeur n'a pas été ajoutée au texte visible.",
-                            RtfDiagnosticConstruction.Unicode,
-                            controlWord.SourceOffset);
+                        var value = controlWord.Value.Value;
+                        if (value >= 0xd800 && value <= 0xdbff)
+                        {
+                            if (pendingHighSurrogate.HasValue)
+                            {
+                                AddIsolatedHighSurrogateDiagnostic(controlWord.SourceOffset);
+                            }
+
+                            pendingHighSurrogate = value;
+                            pendingHighSurrogateOffset = controlWord.SourceOffset;
+                        }
+                        else if (value >= 0xdc00 && value <= 0xdfff)
+                        {
+                            if (pendingHighSurrogate.HasValue)
+                            {
+                                var scalar = 0x10000 +
+                                    ((pendingHighSurrogate.Value - 0xd800) << 10) +
+                                    (value - 0xdc00);
+                                visibleText.Append(char.ConvertFromUtf32(scalar));
+                                pendingHighSurrogate = null;
+                                pendingHighSurrogateOffset = null;
+                            }
+                            else
+                            {
+                                AddDiagnostic(
+                                    RtfDiagnosticSeverity.Error,
+                                    RtfDiagnosticCode.TextDegradation,
+                                    "Surrogate Unicode isolé dans la séquence \\u.",
+                                    "Le surrogate est remplacé par U+FFFD.",
+                                    RtfDiagnosticConstruction.Unicode,
+                                    controlWord.SourceOffset);
+                            }
+                        }
+                        else if (IsWithinUnicodeRange(value))
+                        {
+                            AddIsolatedHighSurrogateDiagnostic(controlWord.SourceOffset);
+                            visibleText.Append(char.ConvertFromUtf32(value));
+                        }
+                        else
+                        {
+                            AddIsolatedHighSurrogateDiagnostic(controlWord.SourceOffset);
+                            AddDiagnostic(
+                                RtfDiagnosticSeverity.Error,
+                                RtfDiagnosticCode.TextDegradation,
+                                "Valeur Unicode RTF hors limites.",
+                                "La valeur n'a pas été ajoutée au texte visible.",
+                                RtfDiagnosticConstruction.Unicode,
+                                controlWord.SourceOffset);
+                        }
+
                         unicodeFallback = unicodeFallbackCount;
                     }
 
@@ -309,6 +390,7 @@ internal static class RtfParser
 
                 case RtfTextToken text:
                     FlushPendingHexBytes(text.SourceOffset);
+                    AddIsolatedHighSurrogateDiagnostic(text.SourceOffset);
                     group.Tokens.Add(text);
                     if (IsIgnored(group))
                     {
@@ -371,10 +453,11 @@ internal static class RtfParser
         }
 
         FlushPendingHexBytes(null);
+        AddIsolatedHighSurrogateDiagnostic(null);
 
         if (source.Reader is RtfStreamReader diagnosticStreamReader)
         {
-            foreach (var diagnostic in diagnosticStreamReader.Diagnostics)
+            foreach (var diagnostic in diagnosticStreamReader.DrainDiagnostics())
             {
                 AddDiagnostic(
                     diagnostic.Severity ?? RtfDiagnosticSeverity.Error,
@@ -462,12 +545,20 @@ internal static class RtfParser
     {
         if (codePage == 1252)
         {
-            return Encoding.GetEncoding("iso-8859-1");
+            return CreateStrictEncoding(Encoding.GetEncoding("iso-8859-1"));
         }
         if (codePage == 65001)
         {
-            return Encoding.UTF8;
+            return CreateStrictEncoding(Encoding.UTF8);
         }
         return null;
+    }
+
+    private static Encoding CreateStrictEncoding(Encoding encoding)
+    {
+        return Encoding.GetEncoding(
+            encoding.CodePage,
+            EncoderFallback.ExceptionFallback,
+            DecoderFallback.ExceptionFallback);
     }
 }

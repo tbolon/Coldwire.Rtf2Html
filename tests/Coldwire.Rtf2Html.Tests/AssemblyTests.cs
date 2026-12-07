@@ -70,4 +70,35 @@ public sealed class AssemblyTests
 
         Assert.Equal(@"{\rtf1\ansi café}", text.ToString());
     }
+
+    [Fact]
+    public void RtfStreamReader_ValidReplacementDoesNotCreateDecoderFallbackDiagnostic()
+    {
+        var prefix = Encoding.ASCII.GetBytes(@"{");
+        var replacement = new byte[] { 0xef, 0xbf, 0xbd };
+        var suffix = Encoding.ASCII.GetBytes("}");
+        using var stream = new MemoryStream(prefix.Concat(replacement).Concat(suffix).ToArray());
+        using var reader = new RtfStreamReader(stream, bufferSize: 1);
+
+        _ = reader.ReadToEnd();
+
+        Assert.DoesNotContain(reader.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation);
+    }
+
+    [Fact]
+    public void RtfStreamReader_MalformedReplacementCreatesDecoderFallbackDiagnostic()
+    {
+        var prefix = Encoding.ASCII.GetBytes(@"{");
+        var malformed = new byte[] { 0xe2, 0x28, 0xa1 };
+        var suffix = Encoding.ASCII.GetBytes("}");
+        using var stream = new MemoryStream(prefix.Concat(malformed).Concat(suffix).ToArray());
+        using var reader = new RtfStreamReader(stream, bufferSize: 1);
+
+        _ = reader.ReadToEnd();
+
+        Assert.Contains(reader.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Stream);
+    }
 }

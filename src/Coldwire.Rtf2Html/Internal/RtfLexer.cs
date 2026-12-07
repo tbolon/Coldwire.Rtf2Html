@@ -157,7 +157,7 @@ internal sealed class RtfLexer
                 control.Value.Value >= 0)
             {
                 var data = ReadBinary(control.Value.Value);
-                yield return new RtfBinaryToken(data, _sourceOffset);
+                yield return new RtfBinaryToken(data, control.SourceOffset);
             }
         }
         else

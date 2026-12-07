@@ -104,6 +104,25 @@ public sealed class RtfLexerTests
     }
 
     [Fact]
+    public void RtfLexer_BinControlOffsetUsesCapturedBinaryControlBytePosition()
+    {
+        var prefix = Encoding.UTF8.GetBytes(@"{\rtf1\ansi café ");
+        var control = Encoding.ASCII.GetBytes(@"\bin3");
+        var payload = new byte[] { 0xff, 0xfe, 0x80 };
+        var suffix = Encoding.ASCII.GetBytes("}Fin}");
+        using var stream = new MemoryStream(prefix.Concat(control).Concat(payload).Concat(suffix).ToArray());
+        var lexer = new RtfLexer(new RtfSource(stream));
+
+        var tokens = lexer.ReadAll().ToArray();
+        var bin = Assert.Single(tokens.OfType<RtfControlWordToken>(), token => token.Name == "bin");
+        var binary = Assert.Single(tokens.OfType<RtfBinaryToken>());
+
+        var expectedOffset = prefix.Length;
+        Assert.Equal(expectedOffset, bin.SourceOffset);
+        Assert.Equal(expectedOffset, binary.SourceOffset);
+    }
+
+    [Fact]
     public void RtfLexer_NumericOverflowUsesTypedLimitException()
     {
         var source = new RtfSource(@"{\rtf1\ansi\u999999999999999999}");
