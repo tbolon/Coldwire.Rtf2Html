@@ -27,6 +27,8 @@ internal sealed class RtfStreamReader : TextReader
     private bool _started;
     private bool _endOfStream;
     private long _bytesRead;
+    private int _sourceOffset;
+    private readonly List<RtfDiagnostic> _diagnostics = new();
 
     /// <summary>
     /// Initialise la lecture d'un flux RTF.
@@ -50,7 +52,7 @@ internal sealed class RtfStreamReader : TextReader
 
         _stream = stream;
         _readBuffer = new byte[bufferSize];
-        _encoding = Encoding.UTF8;
+        _encoding = CreateStrictEncoding(Encoding.UTF8);
         _decoder = _encoding.GetDecoder();
 
         if (_stream.CanSeek)
@@ -82,10 +84,35 @@ internal sealed class RtfStreamReader : TextReader
 
             if (_encoding != value)
             {
-                _encoding = value;
-                _decoder = value.GetDecoder();
+                _encoding = CreateStrictEncoding(value);
+                _decoder = _encoding.GetDecoder();
             }
         }
+    }
+
+    /// <summary>
+    /// Position courante en octets dans le document RTF après suppression du préambule.
+    /// </summary>
+    internal int SourceOffset => _sourceOffset;
+
+    /// <summary>
+    /// Diagnostics produits pendant le décodage des octets du flux.
+    /// </summary>
+    internal IReadOnlyList<RtfDiagnostic> Diagnostics => _diagnostics;
+
+    /// <summary>
+    /// Retourne les diagnostics produits depuis la dernière lecture de ce buffer.
+    /// </summary>
+    internal IReadOnlyList<RtfDiagnostic> DrainDiagnostics()
+    {
+        if (_diagnostics.Count == 0)
+        {
+            return Array.Empty<RtfDiagnostic>();
+        }
+
+        var diagnostics = _diagnostics.ToArray();
+        _diagnostics.Clear();
+        return diagnostics;
     }
 
     /// <summary>
@@ -150,6 +177,7 @@ internal sealed class RtfStreamReader : TextReader
         for (var index = 0; index < count; index++)
         {
             data[index] = _rawBytes.Dequeue();
+            _sourceOffset++;
         }
 
         return data;
@@ -179,6 +207,7 @@ internal sealed class RtfStreamReader : TextReader
             {
                 if (_endOfStream)
                 {
+                    FlushDecoder();
                     break;
                 }
 
@@ -186,18 +215,32 @@ internal sealed class RtfStreamReader : TextReader
             }
 
             var singleByte = new[] { _rawBytes.Dequeue() };
+            _sourceOffset++;
             var charBuffer = new char[2];
-            _decoder.Convert(
-                singleByte,
-                0,
-                1,
-                charBuffer,
-                0,
-                charBuffer.Length,
-                false,
-                out _,
-                out var charsUsed,
-                out _);
+            var charsUsed = 0;
+            try
+            {
+                _decoder.Convert(
+                    singleByte,
+                    0,
+                    1,
+                    charBuffer,
+                    0,
+                    charBuffer.Length,
+                    false,
+                    out _,
+                    out charsUsed,
+                    out _);
+            }
+            catch (DecoderFallbackException)
+            {
+                _decoder = _encoding.GetDecoder();
+                charsUsed = 1;
+                charBuffer[0] = '\uFFFD';
+                AddFallbackDiagnostic(
+                    "Séquence d'encodage invalide ou incomplète.",
+                    "La séquence est remplacée par U+FFFD.");
+            }
 
             if (charsUsed > 0)
             {
@@ -207,6 +250,63 @@ internal sealed class RtfStreamReader : TextReader
                 }
             }
         }
+    }
+
+    private void FlushDecoder()
+    {
+        var charBuffer = new char[2];
+        var charsUsed = 0;
+        try
+        {
+            _decoder.Convert(
+                Array.Empty<byte>(),
+                0,
+                0,
+                charBuffer,
+                0,
+                charBuffer.Length,
+                true,
+                out _,
+                out charsUsed,
+                out _);
+        }
+        catch (DecoderFallbackException)
+        {
+            charsUsed = 1;
+            charBuffer[0] = '\uFFFD';
+            AddFallbackDiagnostic(
+                "Séquence d'encodage incomplète en fin de flux.",
+                "La séquence est remplacée par U+FFFD.");
+        }
+
+        if (charsUsed == 0)
+        {
+            return;
+        }
+
+        for (var index = 0; index < charsUsed; index++)
+        {
+            _characters.Enqueue(charBuffer[index]);
+        }
+    }
+
+    private void AddFallbackDiagnostic(string message, string action)
+    {
+        _diagnostics.Add(new RtfDiagnostic(
+            RtfDiagnosticSeverity.Error,
+            RtfDiagnosticCode.TextDegradation,
+            message,
+            action,
+            RtfDiagnosticConstruction.Stream,
+            _sourceOffset));
+    }
+
+    private static Encoding CreateStrictEncoding(Encoding encoding)
+    {
+        return Encoding.GetEncoding(
+            encoding.CodePage,
+            EncoderFallback.ExceptionFallback,
+            DecoderFallback.ExceptionFallback);
     }
 
     /// <summary>

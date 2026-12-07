@@ -58,10 +58,10 @@ internal sealed class RtfLexer
             switch (character)
             {
                 case '{':
-                    yield return RecordToken(new RtfGroupStartToken(_sourceOffset - 1));
+                    yield return RecordToken(new RtfGroupStartToken(GetSourceOffset()));
                     break;
                 case '}':
-                    yield return RecordToken(new RtfGroupEndToken(_sourceOffset - 1));
+                    yield return RecordToken(new RtfGroupEndToken(GetSourceOffset()));
                     break;
                 case '\\':
                     foreach (var token in ReadControl())
@@ -90,7 +90,7 @@ internal sealed class RtfLexer
     /// </remarks>
     private IEnumerable<RtfToken> ReadControl()
     {
-        var offset = _sourceOffset - 1;
+        var offset = GetSourceOffset();
         var character = ReadCharacter();
         if (character < 0)
         {
@@ -136,7 +136,10 @@ internal sealed class RtfLexer
 
             if (digits.Length > 0)
             {
-                var parsed = int.Parse(digits.ToString(), System.Globalization.CultureInfo.InvariantCulture);
+                if (!int.TryParse(digits.ToString(), out var parsed))
+                {
+                    throw new RtfLimitException("Valeur numérique RTF trop grande.");
+                }
                 value = negative ? -parsed : parsed;
             }
 
@@ -154,7 +157,7 @@ internal sealed class RtfLexer
                 control.Value.Value >= 0)
             {
                 var data = ReadBinary(control.Value.Value);
-                yield return new RtfBinaryToken(data, _sourceOffset);
+                yield return new RtfBinaryToken(data, control.SourceOffset);
             }
         }
         else
@@ -187,7 +190,7 @@ internal sealed class RtfLexer
     /// </remarks>
     private IEnumerable<RtfToken> ReadText(int firstCharacter)
     {
-        var offset = _sourceOffset - 1;
+        var offset = GetSourceOffset();
         var text = new StringBuilder();
         text.Append((char)firstCharacter);
 
@@ -220,7 +223,6 @@ internal sealed class RtfLexer
             return streamReader.ReadBinaryBytes(count);
         }
 
-        var chars = new char[count];
         var read = 0;
 
         while (read < count)
@@ -231,12 +233,15 @@ internal sealed class RtfLexer
                 break;
             }
 
-            chars[read++] = (char)character;
+            read++;
         }
 
-        var payload = new char[read];
-        Array.Copy(chars, payload, read);
-        return Encoding.UTF8.GetBytes(payload);
+        if (read < count)
+        {
+            throw new RtfParseException("Payload RTF binaire tronqué.");
+        }
+
+        return Array.Empty<byte>();
     }
 
     private int PeekCharacter()
@@ -259,6 +264,16 @@ internal sealed class RtfLexer
             _sourceOffset++;
         }
         return character;
+    }
+
+    private int GetSourceOffset()
+    {
+        if (_reader is RtfStreamReader streamReader)
+        {
+            return Math.Max(0, streamReader.SourceOffset - 1);
+        }
+
+        return Math.Max(0, _sourceOffset - 1);
     }
 
     private static bool IsHex(char character)

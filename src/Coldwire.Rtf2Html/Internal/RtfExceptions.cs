@@ -37,3 +37,22 @@ internal sealed class RtfLimitException : RtfParseException
     {
     }
 }
+
+/// <summary>
+/// Représente un diagnostic strict sélectionné qui stoppe immédiatement la conversion.
+/// </summary>
+internal sealed class RtfStrictModeException : RtfParseException
+{
+    /// <summary>
+    /// Initialise une exception stricte à partir du diagnostic sélectionné.
+    /// </summary>
+    /// <param name="diagnostic">Diagnostic ayant provoqué l'arrêt.</param>
+    public RtfStrictModeException(RtfDiagnostic diagnostic)
+        : base("Une anomalie RTF sélectionnée en mode strict a été détectée.")
+    {
+        Diagnostic = diagnostic;
+    }
+
+    /// <summary>Diagnostic strict ayant provoqué l'arrêt.</summary>
+    internal RtfDiagnostic Diagnostic { get; }
+}
