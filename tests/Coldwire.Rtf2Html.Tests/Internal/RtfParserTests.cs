@@ -242,6 +242,17 @@ public sealed class RtfParserTests
     }
 
     [Fact]
+    public void RtfParser_SignedUtf16HighLowPairCombinesToCodePoint()
+    {
+        var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\uc1\u-10179\u-8704?}"));
+
+        Assert.Equal("\uD83D\uDE00", document.VisibleText);
+        Assert.DoesNotContain(document.Diagnostics, diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Unicode);
+    }
+
+    [Fact]
     public void RtfParser_IsolatedAndInvalidUtf16SurrogatesDiagnoseOnce()
     {
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\uc1\u55296?\u55297?}"));

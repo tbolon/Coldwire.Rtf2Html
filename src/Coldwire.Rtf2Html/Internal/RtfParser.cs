@@ -277,7 +277,11 @@ internal static class RtfParser
                         controlWord.Value.HasValue &&
                         !IsIgnored(group))
                     {
-                        var value = controlWord.Value.Value;
+                        var rawValue = controlWord.Value.Value;
+                        var normalizedValue = unchecked((short)rawValue);
+                        var value = rawValue is >= -32768 and <= 65535
+                            ? (int)(ushort)normalizedValue
+                            : rawValue;
                         if (value >= 0xd800 && value <= 0xdbff)
                         {
                             if (pendingHighSurrogate.HasValue)
