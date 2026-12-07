@@ -95,27 +95,7 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
              string.Equals(controlWord.Name, "cpg", StringComparison.OrdinalIgnoreCase)) &&
             controlWord.Value.HasValue)
         {
-            context.FlushPendingHexBytes(controlWord.SourceOffset);
-            var encoding = RtfTokenHandlerHelpers.TryGetEncoding(controlWord.Value.Value);
-            if (encoding is not null &&
-                context.Source.Reader is RtfStreamReader streamReader)
-            {
-                streamReader.Encoding = encoding;
-            }
-            if (encoding is not null)
-            {
-                context.TextEncoding = encoding;
-            }
-            else
-            {
-                context.AddDiagnostic(
-                    RtfDiagnosticSeverity.Warning,
-                    RtfDiagnosticCode.UnknownCodePage,
-                    "Page de code RTF non prise en charge : " + controlWord.Value.Value,
-                    "La page de code courante est conservée.",
-                    RtfDiagnosticConstruction.CodePage,
-                    controlWord.SourceOffset);
-            }
+            context.ChangeEncoding(controlWord.Value.Value, controlWord.SourceOffset);
         }
 
         if (string.Equals(controlWord.Name, "bin", StringComparison.OrdinalIgnoreCase) &&
@@ -181,7 +161,7 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
         if (controlSymbol.HexValue.HasValue &&
             !context.IsCurrentScopeIgnored)
         {
-            context.PendingHexBytes.Add((byte)controlSymbol.HexValue.Value);
+            context.AddHexByte((byte)controlSymbol.HexValue.Value);
         }
     }
 }
@@ -260,19 +240,6 @@ internal sealed class RtfBinaryHandler : IRtfTokenHandler
 
 internal static class RtfTokenHandlerHelpers
 {
-    internal static Encoding? TryGetEncoding(int codePage)
-    {
-        if (codePage == 1252)
-        {
-            return CreateStrictEncoding(Encoding.GetEncoding("iso-8859-1"));
-        }
-        if (codePage == 65001)
-        {
-            return CreateStrictEncoding(Encoding.UTF8);
-        }
-        return null;
-    }
-
     internal static void HandleUnicodeControl(RtfParserContext context, RtfControlWordToken controlWord)
     {
         if (!string.Equals(controlWord.Name, "u", StringComparison.OrdinalIgnoreCase) ||
@@ -355,13 +322,5 @@ internal static class RtfTokenHandlerHelpers
         return value >= 0 &&
             value <= 0x10ffff &&
             !(value >= 0xd800 && value <= 0xdfff);
-    }
-
-    private static Encoding CreateStrictEncoding(Encoding encoding)
-    {
-        return Encoding.GetEncoding(
-            encoding.CodePage,
-            EncoderFallback.ExceptionFallback,
-            DecoderFallback.ExceptionFallback);
     }
 }

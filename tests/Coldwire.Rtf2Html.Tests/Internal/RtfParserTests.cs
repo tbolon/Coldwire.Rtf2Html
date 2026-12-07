@@ -6,6 +6,37 @@ namespace Coldwire.Rtf2Html.Internal;
 public sealed class RtfParserTests
 {
     [Fact]
+    public void RtfParser_Windows1252DecodesEuroPositionByte()
+    {
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi\ansicpg1252\'80}"));
+
+        Assert.Equal("€", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_Windows1252DecodesSmartQuote()
+    {
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi\ansicpg1252\'93}"));
+
+        Assert.Equal("\u201D", document.VisibleText);
+    }
+
+    [Fact]
+    public void RtfParser_StreamChangeToUtf8AcrossReadBlocks()
+    {
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");
+        var euro = new byte[] { 0xe2, 0x82, 0xac };
+        using var stream = new MemoryStream(
+            bytes.Concat(euro).Concat(Encoding.ASCII.GetBytes("}")).ToArray());
+
+        var document = RtfParser.Parse(new RtfSource(stream));
+
+        Assert.Equal("€", document.VisibleText);
+    }
+
+    [Fact]
     public void RtfParser_PreservesAsciiText()
     {
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi Bonjour}"));
@@ -168,7 +199,7 @@ public sealed class RtfParserTests
     [Fact]
     public void RtfParser_IncompleteUtf8AtEofUsesTextDegradation()
     {
-        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi caf");
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 caf");
         var incomplete = bytes
             .Concat(new byte[] { 0xe2, 0x82 })
             .Concat(Encoding.ASCII.GetBytes("}"))
@@ -267,7 +298,7 @@ public sealed class RtfParserTests
     [Fact]
     public void RtfParser_ValidUtf8ReplacementCharacterIsNotDiagnosedAsFallback()
     {
-        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi ");
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");
         var replacement = new byte[] { 0xef, 0xbf, 0xbd };
         var suffix = Encoding.ASCII.GetBytes("}");
         using var stream = new MemoryStream(bytes.Concat(replacement).Concat(suffix).ToArray());
@@ -283,7 +314,7 @@ public sealed class RtfParserTests
     [Fact]
     public void RtfParser_MalformedUtf8ReplacementIsDiagnosed()
     {
-        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi ");
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");
         var malformed = new byte[] { 0xe2, 0x28, 0xa1 };
         var suffix = Encoding.ASCII.GetBytes("}");
         using var stream = new MemoryStream(bytes.Concat(malformed).Concat(suffix).ToArray());
@@ -311,7 +342,7 @@ public sealed class RtfParserTests
     [Fact]
     public void RtfParser_StreamDegradationDiagnosticsPreserveSourceOrder()
     {
-        var first = Encoding.ASCII.GetBytes(@"{\rtf1\ansi ");
+        var first = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");
         var firstMalformed = new byte[] { 0xe2, 0x82 };
         var middle = Encoding.ASCII.GetBytes(" between ");
         var secondMalformed = new byte[] { 0xe2, 0x28, 0xa1 };

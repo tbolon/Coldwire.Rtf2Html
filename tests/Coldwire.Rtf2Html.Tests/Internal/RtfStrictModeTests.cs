@@ -37,7 +37,7 @@ public sealed class RtfStrictModeTests
     [Fact]
     public void RtfParser_StrictStreamDegradationFailsDuringReadingBeforeLaterText()
     {
-        var prefix = Encoding.ASCII.GetBytes(@"{\rtf1\ansi ");
+        var prefix = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");
         var malformed = new byte[] { 0xe2, 0x28, 0xa1 };
         var suffix = Encoding.ASCII.GetBytes(" LaterText}");
         using var stream = new MemoryStream(prefix.Concat(malformed).Concat(suffix).ToArray());

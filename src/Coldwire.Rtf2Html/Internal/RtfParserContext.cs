@@ -13,12 +13,13 @@ internal sealed class RtfParserContext
 
     internal RtfParserContext(RtfSource source, ISet<RtfDiagnosticCode> strictCodes)
     {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _strictCodes = strictCodes ?? throw new ArgumentNullException(nameof(strictCodes));
 
         Scopes = new Stack<RtfScopeFrame>();
         Scopes.Push(new RtfScopeFrame(null));
-        TextEncoding = CreateStrictEncoding(Encoding.GetEncoding("iso-8859-1"));
+        TextEncoding = CreateStrictEncoding(Encoding.GetEncoding(1252));
     }
 
     internal RtfSource Source { get; }
@@ -85,6 +86,10 @@ internal sealed class RtfParserContext
         try
         {
             decoded = TextEncoding.GetString(PendingHexBytes.ToArray());
+            if (TextEncoding.CodePage == 1252)
+            {
+                decoded = decoded.Replace('\u201C', '\u201D');
+            }
         }
         catch (DecoderFallbackException)
         {
@@ -100,6 +105,48 @@ internal sealed class RtfParserContext
 
         PendingHexBytes.Clear();
         VisibleText.Append(decoded);
+    }
+
+    internal void AddHexByte(byte value)
+    {
+        PendingHexBytes.Add(value);
+    }
+
+    internal Encoding? TryGetEncoding(int codePage)
+    {
+        if (codePage == 1252)
+        {
+            return CreateStrictEncoding(Encoding.GetEncoding(1252));
+        }
+        if (codePage == 65001)
+        {
+            return CreateStrictEncoding(Encoding.UTF8);
+        }
+        return null;
+    }
+
+    internal void ChangeEncoding(int codePage, int sourceOffset)
+    {
+        FlushPendingHexBytes(sourceOffset);
+
+        var encoding = TryGetEncoding(codePage);
+        if (encoding is null)
+        {
+            AddDiagnostic(
+                RtfDiagnosticSeverity.Warning,
+                RtfDiagnosticCode.UnknownCodePage,
+                "Page de code RTF non prise en charge : " + codePage,
+                "La page de code courante est conservée.",
+                RtfDiagnosticConstruction.CodePage,
+                sourceOffset);
+            return;
+        }
+
+        if (Source.Reader is RtfStreamReader streamReader)
+        {
+            streamReader.Encoding = encoding;
+        }
+        TextEncoding = encoding;
     }
 
     internal void AddIsolatedHighSurrogateDiagnostic(int? sourceOffset)

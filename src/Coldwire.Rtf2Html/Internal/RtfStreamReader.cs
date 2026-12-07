@@ -40,6 +40,7 @@ internal sealed class RtfStreamReader : TextReader
     /// <exception cref="RtfLimitException">Un flux seekable dépasse la limite temporaire de 16 Mo.</exception>
     public RtfStreamReader(Stream stream, int bufferSize = 4096)
     {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
@@ -52,7 +53,7 @@ internal sealed class RtfStreamReader : TextReader
 
         _stream = stream;
         _readBuffer = new byte[bufferSize];
-        _encoding = CreateStrictEncoding(Encoding.UTF8);
+        _encoding = CreateStrictEncoding(Encoding.GetEncoding(1252));
         _decoder = _encoding.GetDecoder();
 
         if (_stream.CanSeek)
@@ -82,11 +83,15 @@ internal sealed class RtfStreamReader : TextReader
                 throw new ArgumentNullException(nameof(value));
             }
 
-            if (_encoding != value)
+            var nextEncoding = CreateStrictEncoding(value);
+            if (_encoding.CodePage == nextEncoding.CodePage)
             {
-                _encoding = CreateStrictEncoding(value);
-                _decoder = _encoding.GetDecoder();
+                return;
             }
+
+            FlushDecoderAtBoundary();
+            _encoding = nextEncoding;
+            _decoder = _encoding.GetDecoder();
         }
     }
 
@@ -161,6 +166,9 @@ internal sealed class RtfStreamReader : TextReader
         {
             throw new ArgumentOutOfRangeException(nameof(count));
         }
+
+        FlushDecoderAtBoundary();
+        _decoder = _encoding.GetDecoder();
 
         while (_rawBytes.Count < count && !_endOfStream)
         {
@@ -246,7 +254,12 @@ internal sealed class RtfStreamReader : TextReader
             {
                 for (var index = 0; index < charsUsed; index++)
                 {
-                    _characters.Enqueue(charBuffer[index]);
+                    var character = charBuffer[index];
+                    if (_encoding.CodePage == 1252 && character == '\u201C')
+                    {
+                        character = '\u201D';
+                    }
+                    _characters.Enqueue(character);
                 }
             }
         }
@@ -282,6 +295,39 @@ internal sealed class RtfStreamReader : TextReader
         if (charsUsed == 0)
         {
             return;
+        }
+
+        for (var index = 0; index < charsUsed; index++)
+        {
+            _characters.Enqueue(charBuffer[index]);
+        }
+    }
+
+    private void FlushDecoderAtBoundary()
+    {
+        var charBuffer = new char[2];
+        var charsUsed = 0;
+        try
+        {
+            _decoder.Convert(
+                Array.Empty<byte>(),
+                0,
+                0,
+                charBuffer,
+                0,
+                charBuffer.Length,
+                true,
+                out _,
+                out charsUsed,
+                out _);
+        }
+        catch (DecoderFallbackException)
+        {
+            charsUsed = 1;
+            charBuffer[0] = '\uFFFD';
+            AddFallbackDiagnostic(
+                "Séquence d'encodage incomplète à une frontière RTF.",
+                "La séquence est remplacée par U+FFFD.");
         }
 
         for (var index = 0; index < charsUsed; index++)

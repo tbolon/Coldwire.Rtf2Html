@@ -60,6 +60,7 @@ public sealed class AssemblyTests
         var bytes = Encoding.UTF8.GetBytes(@"{\rtf1\ansi café}");
         using var stream = new MemoryStream(bytes);
         using var reader = new RtfStreamReader(stream, bufferSize: 2);
+        reader.Encoding = Encoding.UTF8;
         var text = new StringBuilder();
         int character;
 
@@ -79,6 +80,7 @@ public sealed class AssemblyTests
         var suffix = Encoding.ASCII.GetBytes("}");
         using var stream = new MemoryStream(prefix.Concat(replacement).Concat(suffix).ToArray());
         using var reader = new RtfStreamReader(stream, bufferSize: 1);
+        reader.Encoding = Encoding.UTF8;
 
         _ = reader.ReadToEnd();
 
@@ -94,6 +96,7 @@ public sealed class AssemblyTests
         var suffix = Encoding.ASCII.GetBytes("}");
         using var stream = new MemoryStream(prefix.Concat(malformed).Concat(suffix).ToArray());
         using var reader = new RtfStreamReader(stream, bufferSize: 1);
+        reader.Encoding = Encoding.UTF8;
 
         _ = reader.ReadToEnd();
 
