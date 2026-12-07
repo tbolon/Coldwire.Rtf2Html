@@ -27,7 +27,8 @@ internal sealed class RtfParserContext
     internal StringBuilder VisibleText { get; } = new StringBuilder();
     internal List<RtfDiagnostic> Diagnostics { get; } = new List<RtfDiagnostic>();
 
-    internal int UnicodeFallbackCount { get; set; } = 1;
+    private int _unicodeFallbackCount = 1;
+    internal int UnicodeFallbackCount => _unicodeFallbackCount;
     internal int UnicodeFallback { get; set; }
     internal int? PendingHighSurrogate { get; set; }
     internal int? PendingHighSurrogateOffset { get; set; }
@@ -148,6 +149,11 @@ internal sealed class RtfParserContext
         TextEncoding = encoding;
     }
 
+    internal void SetUnicodeFallbackCount(int count)
+    {
+        _unicodeFallbackCount = count;
+    }
+
     internal void AddIsolatedHighSurrogateDiagnostic(int? sourceOffset)
     {
         if (!PendingHighSurrogate.HasValue)
@@ -246,11 +252,6 @@ internal sealed class RtfParserContext
         if (UnicodeFallback > 0)
         {
             var fallbackCount = UnicodeFallback;
-            if (fallbackCount > 1)
-            {
-                fallbackCount--;
-            }
-
             fallbackCount = Math.Min(fallbackCount, textValue.Length);
             textValue = textValue.Substring(fallbackCount);
             UnicodeFallback = 0;

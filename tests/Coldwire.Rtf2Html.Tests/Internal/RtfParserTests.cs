@@ -299,9 +299,12 @@ public sealed class RtfParserTests
     public void RtfParser_LowSurrogateFollowedByTextUsesReplacementOnce()
     {
         var document = RtfParser.Parse(
-            new RtfSource(@"{\rtf1\ansi\uc1\u-10240?Fin}"));
+            new RtfSource(@"{\rtf1\ansi\uc1\u-8960?Fin}"));
 
         Assert.Equal("\uFFFDFin", document.VisibleText);
+        Assert.Equal(1, document.Diagnostics.Count(diagnostic =>
+            diagnostic.Code == RtfDiagnosticCode.TextDegradation &&
+            diagnostic.Construction == RtfDiagnosticConstruction.Unicode));
     }
 
     [Fact]
@@ -319,7 +322,7 @@ public sealed class RtfParserTests
         var document = RtfParser.Parse(
             new RtfSource(@"{\rtf1\ansi\uc2\u945ab}"));
 
-        Assert.Equal("αb", document.VisibleText);
+        Assert.Equal("α", document.VisibleText);
     }
 
     [Fact]

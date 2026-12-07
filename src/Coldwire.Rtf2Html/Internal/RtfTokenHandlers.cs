@@ -86,7 +86,7 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
             controlWord.Value.HasValue &&
             controlWord.Value.Value >= 0)
         {
-            context.UnicodeFallbackCount = controlWord.Value.Value;
+            context.SetUnicodeFallbackCount(controlWord.Value.Value);
         }
 
         if ((string.Equals(controlWord.Name, "ansicpg", StringComparison.OrdinalIgnoreCase) ||
