@@ -326,6 +326,15 @@ public sealed class RtfParserTests
     }
 
     [Fact]
+    public void RtfParser_NestedUcFallbackCountDoesNotLeakToParent()
+    {
+        var document = RtfParser.Parse(
+            new RtfSource(@"{\rtf1\ansi\uc1\u945?{\uc2\u946xy}\u947zQ}"));
+
+        Assert.Equal("αβγQ", document.VisibleText);
+    }
+
+    [Fact]
     public void RtfParser_ValidUtf8ReplacementCharacterIsNotDiagnosedAsFallback()
     {
         var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 ");

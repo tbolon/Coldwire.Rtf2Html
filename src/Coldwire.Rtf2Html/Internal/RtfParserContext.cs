@@ -17,7 +17,7 @@ internal sealed class RtfParserContext
         _strictCodes = strictCodes ?? throw new ArgumentNullException(nameof(strictCodes));
 
         Scopes = new Stack<RtfScopeFrame>();
-        Scopes.Push(new RtfScopeFrame(null));
+        Scopes.Push(new RtfScopeFrame(null, _unicodeFallbackCount));
         TextEncoding = RtfEncoding.Windows1252;
     }
 
@@ -153,6 +153,7 @@ internal sealed class RtfParserContext
     internal void SetUnicodeFallbackCount(int count)
     {
         _unicodeFallbackCount = count;
+        Scopes.Peek().UnicodeFallbackCount = count;
     }
 
     internal void AddIsolatedHighSurrogateDiagnostic(int? sourceOffset)
@@ -356,7 +357,7 @@ internal sealed class RtfParserContext
     internal void PushScope()
     {
         var parent = Scopes.Peek();
-        var frame = new RtfScopeFrame(parent)
+        var frame = new RtfScopeFrame(parent, _unicodeFallbackCount)
         {
             IsIgnored = parent.IsIgnored,
         };
@@ -368,6 +369,7 @@ internal sealed class RtfParserContext
         if (Scopes.Count > 1)
         {
             Scopes.Pop();
+            _unicodeFallbackCount = Scopes.Peek().UnicodeFallbackCount;
         }
     }
 

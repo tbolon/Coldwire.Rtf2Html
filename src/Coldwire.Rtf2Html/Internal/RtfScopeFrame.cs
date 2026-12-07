@@ -5,11 +5,13 @@ namespace Coldwire.Rtf2Html.Internal;
 /// </summary>
 internal sealed class RtfScopeFrame
 {
-    internal RtfScopeFrame(RtfScopeFrame? parent)
+    internal RtfScopeFrame(RtfScopeFrame? parent, int unicodeFallbackCount = 1)
     {
         Parent = parent;
+        UnicodeFallbackCount = unicodeFallbackCount;
     }
 
     internal RtfScopeFrame? Parent { get; }
     internal bool IsIgnored { get; set; } = false;
+    internal int UnicodeFallbackCount { get; set; }
 }

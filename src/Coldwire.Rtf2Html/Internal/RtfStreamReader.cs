@@ -27,6 +27,8 @@ internal sealed class RtfStreamReader : TextReader
     private bool _started;
     private bool _endOfStream;
     private bool _decoderHasPendingBytes;
+    private bool _decoderFinalized;
+    private byte? _requeuedByte;
     private long _bytesRead;
     private int _sourceOffset;
     private readonly List<RtfDiagnostic> _diagnostics = new();
@@ -91,6 +93,7 @@ internal sealed class RtfStreamReader : TextReader
 
             ResetDecoderAtBoundary();
             _decoderHasPendingBytes = false;
+            _decoderFinalized = false;
             _encoding = nextEncoding;
             _decoder = _encoding.GetDecoder();
         }
@@ -174,6 +177,7 @@ internal sealed class RtfStreamReader : TextReader
 
         ResetDecoderAtBoundary();
         _decoderHasPendingBytes = false;
+        _decoderFinalized = false;
         _decoder = _encoding.GetDecoder();
 
         while (_rawBytes.Count < count && !_endOfStream)
@@ -201,7 +205,7 @@ internal sealed class RtfStreamReader : TextReader
     {
         while (_characters.Count == 0)
         {
-            if (_rawBytes.Count == 0 && !_endOfStream)
+            if (_rawBytes.Count == 0 && !_requeuedByte.HasValue && !_endOfStream)
             {
                 ReadMoreBytes();
             }
@@ -217,7 +221,7 @@ internal sealed class RtfStreamReader : TextReader
                 continue;
             }
 
-            if (_rawBytes.Count == 0)
+            if (_rawBytes.Count == 0 && !_requeuedByte.HasValue)
             {
                 if (_endOfStream)
                 {
@@ -228,14 +232,16 @@ internal sealed class RtfStreamReader : TextReader
                 continue;
             }
 
-            var nextByte = _rawBytes.Peek();
+            var nextByte = _requeuedByte ?? _rawBytes.Peek();
             if (_decoderHasPendingBytes &&
                 nextByte is (byte)'{' or (byte)'}' or (byte)'\\')
             {
                 FlushDecoderAtBoundary();
             }
 
-            var singleByte = new[] { _rawBytes.Dequeue() };
+            var byteValue = _requeuedByte ?? _rawBytes.Dequeue();
+            _requeuedByte = null;
+            var singleByte = new[] { byteValue };
             _sourceOffset++;
             var charBuffer = new char[2];
             var charsUsed = 0;
@@ -255,7 +261,14 @@ internal sealed class RtfStreamReader : TextReader
             }
             catch (ArgumentException)
             {
+                if (_decoderHasPendingBytes)
+                {
+                    _requeuedByte = byteValue;
+                    _sourceOffset--;
+                }
+
                 _decoder = _encoding.GetDecoder();
+                _decoderFinalized = false;
                 _decoderHasPendingBytes = false;
                 charsUsed = 1;
                 charBuffer[0] = '\uFFFD';
@@ -286,10 +299,17 @@ internal sealed class RtfStreamReader : TextReader
 
     private void FlushDecoder()
     {
+        if (_decoderFinalized)
+        {
+            return;
+        }
+
+        _decoderFinalized = true;
+        _decoderHasPendingBytes = false;
+
         if (_encoding.CodePage == 1252)
         {
             _decoder = _encoding.GetDecoder();
-            _decoderHasPendingBytes = false;
             return;
         }
 
@@ -311,7 +331,6 @@ internal sealed class RtfStreamReader : TextReader
         }
         catch (ArgumentException)
         {
-            _decoderHasPendingBytes = false;
             charsUsed = 1;
             charBuffer[0] = '\uFFFD';
             AddFallbackDiagnostic(
@@ -328,6 +347,8 @@ internal sealed class RtfStreamReader : TextReader
         {
             _characters.Enqueue(charBuffer[index]);
         }
+
+        _decoder = _encoding.GetDecoder();
     }
 
     private void ResetDecoderAtBoundary()
@@ -370,6 +391,7 @@ internal sealed class RtfStreamReader : TextReader
 
         _decoder = _encoding.GetDecoder();
         _decoderHasPendingBytes = false;
+        _decoderFinalized = false;
     }
 
     private void AddFallbackDiagnostic(string message, string action)

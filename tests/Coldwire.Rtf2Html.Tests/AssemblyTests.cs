@@ -120,4 +120,46 @@ public sealed class AssemblyTests
         Assert.Contains(reader.Diagnostics, diagnostic =>
             diagnostic.Code == RtfDiagnosticCode.TextDegradation);
     }
+
+    [Fact]
+    public void RtfStreamReader_IncompleteUtf8AtEofFinalizesOnceAndEnds()
+    {
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1\ansi\ansicpg65001 caf")
+            .Concat(new byte[] { 0xe2 })
+            .ToArray();
+        using var stream = new MemoryStream(bytes);
+        var source = new RtfSource(stream);
+        ((RtfStreamReader)source.Reader).Encoding = Encoding.UTF8;
+        var lexer = new RtfLexer(source);
+
+        var tokens = lexer.ReadAll().ToArray();
+        var diagnosticCount = ((RtfStreamReader)source.Reader).Diagnostics.Count(
+            diagnostic => diagnostic.Code == RtfDiagnosticCode.TextDegradation);
+
+        Assert.Contains(tokens.OfType<RtfTextToken>(), token =>
+            token.Text.EndsWith("\uFFFD", StringComparison.Ordinal));
+        Assert.Equal(-1, source.Reader.Read());
+        Assert.Equal(-1, source.Reader.Peek());
+        Assert.Equal(1, diagnosticCount);
+        Assert.Equal(
+            diagnosticCount,
+            ((RtfStreamReader)source.Reader).Diagnostics.Count(
+                diagnostic => diagnostic.Code == RtfDiagnosticCode.TextDegradation));
+    }
+
+    [Fact]
+    public void RtfStreamReader_InvalidUtf8ContinuationRequeuesOffendingAscii()
+    {
+        var bytes = Encoding.ASCII.GetBytes(@"{\rtf1 ")
+            .Concat(new byte[] { 0xe2, (byte)'A' })
+            .Concat(Encoding.ASCII.GetBytes("}"))
+            .ToArray();
+        using var stream = new MemoryStream(bytes);
+        using var reader = new RtfStreamReader(stream, bufferSize: 1);
+        reader.Encoding = Encoding.UTF8;
+
+        var text = reader.ReadToEnd();
+
+        Assert.Equal("{\\rtf1 \uFFFDA}", text);
+    }
 }
