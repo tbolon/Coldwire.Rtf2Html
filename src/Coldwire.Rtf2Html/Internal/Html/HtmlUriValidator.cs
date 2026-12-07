@@ -28,6 +28,12 @@ internal static class HtmlUriValidator
             }
         }
 
+        if (value.IndexOf(':') < 0)
+        {
+            normalizedValue = value;
+            return true;
+        }
+
         if (Uri.TryCreate(value, UriKind.Absolute, out var absoluteUri))
         {
             var scheme = absoluteUri.Scheme;
@@ -68,12 +74,6 @@ internal static class HtmlUriValidator
             return false;
         }
 
-        if (value.IndexOf(':') >= 0)
-        {
-            return false;
-        }
-
-        normalizedValue = value;
-        return true;
+        return false;
     }
 }

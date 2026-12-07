@@ -43,6 +43,20 @@ public sealed class HtmlUriValidatorTests
         Assert.Null(normalized);
     }
 
+    [Theory]
+    [InlineData("/images/photo.png")]
+    [InlineData("/relative/path")]
+    [InlineData("./image.png")]
+    [InlineData("#section")]
+    [InlineData("relative/path")]
+    public void HtmlUriValidator_AcceptsSafeImageRelativeUris(string value)
+    {
+        Assert.True(HtmlUriValidator.TryValidate(
+            new HtmlUri(value, HtmlUriContext.Image),
+            out var normalized));
+        Assert.Equal(value, normalized);
+    }
+
     [Fact]
     public void HtmlUriValidator_ImageRejectsMailtoAndUnsafeSchemes()
     {

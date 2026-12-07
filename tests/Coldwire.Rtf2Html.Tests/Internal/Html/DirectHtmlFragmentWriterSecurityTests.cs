@@ -43,6 +43,7 @@ public sealed class DirectHtmlFragmentWriterSecurityTests
     [InlineData("https://example.org")]
     [InlineData("http://example.org")]
     [InlineData("/relative/path")]
+    [InlineData("/images/photo.png")]
     [InlineData("#section")]
     [InlineData("mailto:test@example.org")]
     public void DirectHtmlFragmentWriter_AcceptsSafeLinkUris(string uri)
