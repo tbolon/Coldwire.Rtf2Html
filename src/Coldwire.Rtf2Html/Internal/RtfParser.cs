@@ -162,11 +162,11 @@ internal static class RtfParser
                 foreach (var diagnostic in streamReaderWithDiagnostics.DrainDiagnostics())
                 {
                     AddDiagnostic(
-                        diagnostic.Severity ?? RtfDiagnosticSeverity.Error,
-                        diagnostic.Code ?? RtfDiagnosticCode.TextDegradation,
+                        diagnostic.Severity,
+                        diagnostic.Code,
                         diagnostic.Message,
                         diagnostic.Action,
-                        diagnostic.Construction ?? RtfDiagnosticConstruction.Stream,
+                        diagnostic.Construction,
                         diagnostic.SourceOffset);
                 }
             }
@@ -464,11 +464,11 @@ internal static class RtfParser
             foreach (var diagnostic in diagnosticStreamReader.DrainDiagnostics())
             {
                 AddDiagnostic(
-                    diagnostic.Severity ?? RtfDiagnosticSeverity.Error,
-                    diagnostic.Code ?? RtfDiagnosticCode.TextDegradation,
+                    diagnostic.Severity,
+                    diagnostic.Code,
                     diagnostic.Message,
                     diagnostic.Action,
-                    diagnostic.Construction ?? RtfDiagnosticConstruction.Stream,
+                    diagnostic.Construction,
                     diagnostic.SourceOffset);
             }
         }

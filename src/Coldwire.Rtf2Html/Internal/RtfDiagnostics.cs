@@ -71,11 +71,11 @@ internal sealed class RtfDiagnostic
     }
 
     /// <summary>Sévérité du diagnostic structuré.</summary>
-    internal RtfDiagnosticSeverity? Severity { get; }
+    internal RtfDiagnosticSeverity Severity { get; }
     /// <summary>Code large du diagnostic structuré.</summary>
-    internal RtfDiagnosticCode? Code { get; }
+    internal RtfDiagnosticCode Code { get; }
     /// <summary>Zone générale du modèle RTF concernée.</summary>
-    internal RtfDiagnosticConstruction? Construction { get; }
+    internal RtfDiagnosticConstruction Construction { get; }
     /// <summary>Description lisible de l'anomalie constatée.</summary>
     internal string Message { get; }
     /// <summary>Action appliquée au contenu ou au modèle à la suite de l'anomalie.</summary>
