@@ -27,7 +27,7 @@ internal sealed class HtmlUri
     internal HtmlUriContext Context { get; }
 }
 
-internal sealed class HtmlImage
+internal sealed class HtmlImage : HtmlInline
 {
     internal HtmlImage(HtmlUri uri, string altText)
     {
