@@ -65,13 +65,19 @@ internal sealed class RtfStreamReader : TextReader
         _encoding = RtfEncoding.Windows1252;
         _decoder = _encoding.GetDecoder();
 
-        if (_stream.CanSeek)
+        long length;
+        try
         {
-            var length = _stream.Length;
-            if (length > TemporarySizeLimit)
-            {
-                throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
-            }
+            length = _stream.CanSeek ? _stream.Length : 0;
+        }
+        catch (IOException exception)
+        {
+            throw new RtfIoException("La lecture de la source RTF a échoué.", exception);
+        }
+
+        if (length > TemporarySizeLimit)
+        {
+            throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
         }
     }
 
@@ -284,13 +290,7 @@ internal sealed class RtfStreamReader : TextReader
                 _decoderHasPendingBytes = false;
                 for (var index = 0; index < charsUsed; index++)
                 {
-                    var character = charBuffer[index];
-                    if (_encoding.CodePage == 1252 && character == '\u201C')
-                    {
-                        character = '\u201D';
-                    }
-
-                    _characters.Enqueue(character);
+                    _characters.Enqueue(charBuffer[index]);
                 }
             }
             else

@@ -15,7 +15,7 @@ public sealed class RtfParserTests
     public void RtfParser_Windows1252DecodesSmartQuote()
     {
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\ansicpg1252\'93}"));
-        Assert.Equal("\u201D", document.VisibleText);
+        Assert.Equal("\u201C", document.VisibleText);
     }
 
     [Fact]

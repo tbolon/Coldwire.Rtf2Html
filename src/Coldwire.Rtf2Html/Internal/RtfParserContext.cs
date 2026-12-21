@@ -29,7 +29,10 @@ internal sealed class RtfParserContext
 
     internal Encoding TextEncoding { get; set; }
 
-    internal StringBuilder VisibleText { get; } = new StringBuilder();
+    private RtfSemanticBuilder Content { get; } = new RtfSemanticBuilder();
+
+    /// <summary>Position du jeton en cours de traitement.</summary>
+    internal int CurrentOffset { get; set; }
 
     internal List<RtfDiagnostic> Diagnostics { get; } = [];
 
@@ -52,7 +55,7 @@ internal sealed class RtfParserContext
                 FinalizeDocument();
             }
 
-            return _document ??= new RtfDocument(Diagnostics, VisibleText.ToString());
+            return _document!;
         }
     }
 
@@ -80,10 +83,6 @@ internal sealed class RtfParserContext
         try
         {
             decoded = TextEncoding.GetString([.. PendingHexBytes]);
-            if (TextEncoding.CodePage == 1252)
-            {
-                decoded = decoded.Replace('\u201C', '\u201D');
-            }
         }
         catch (DecoderFallbackException)
         {
@@ -95,7 +94,58 @@ internal sealed class RtfParserContext
         }
 
         PendingHexBytes.Clear();
-        VisibleText.Append(decoded);
+        AppendText(decoded);
+    }
+
+    internal bool TrySkipUnicodeFallback()
+    {
+        if (UnicodeFallback <= 0 || IsCurrentScopeIgnored)
+        {
+            return false;
+        }
+
+        UnicodeFallback--;
+        return true;
+    }
+
+    internal void AppendText(string text)
+    {
+        if (IsCurrentScopeIgnored)
+        {
+            return;
+        }
+
+        if (text.Any(IsInvalidControlCharacter))
+        {
+            text = new string(text.Select(character => IsInvalidControlCharacter(character) ? '\uFFFD' : character).ToArray());
+            AddInvalidControlCharacterDiagnostic(CurrentOffset);
+        }
+
+        Content.Append(text, Scopes.Peek().Characteristics);
+    }
+
+    internal void AppendLineBreak()
+    {
+        if (!IsCurrentScopeIgnored)
+        {
+            Content.AppendLineBreak();
+        }
+    }
+
+    internal void EndParagraph()
+    {
+        if (!IsCurrentScopeIgnored)
+        {
+            Content.EndParagraph();
+        }
+    }
+
+    internal void SetCharacteristic(HtmlTextCharacteristics characteristic, bool enabled)
+    {
+        var scope = Scopes.Peek();
+        scope.Characteristics = enabled
+            ? scope.Characteristics | characteristic
+            : scope.Characteristics & ~characteristic;
     }
 
     internal void AddHexByte(byte value)
@@ -181,13 +231,13 @@ internal sealed class RtfParserContext
             if (PendingHighSurrogate.HasValue)
             {
                 var scalar = 0x10000 + ((PendingHighSurrogate.Value - 0xd800) << 10) + (value - 0xdc00);
-                VisibleText.Append(char.ConvertFromUtf32(scalar));
+                AppendText(char.ConvertFromUtf32(scalar));
                 PendingHighSurrogate = null;
                 PendingHighSurrogateOffset = null;
             }
             else
             {
-                VisibleText.Append('\uFFFD');
+                AppendText("\uFFFD");
                 AddDiagnostic(
                     RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
                     "Surrogate Unicode isolé dans la séquence \\u.", "Le surrogate est remplacé par U+FFFD.",
@@ -197,7 +247,7 @@ internal sealed class RtfParserContext
         else if (IsWithinUnicodeRange(value))
         {
             FlushPendingUnicode(sourceOffset);
-            VisibleText.Append(char.ConvertFromUtf32(value));
+            AppendText(char.ConvertFromUtf32(value));
         }
         else
         {
@@ -218,24 +268,30 @@ internal sealed class RtfParserContext
             return;
         }
 
-        VisibleText.Append('\uFFFD');
+        AppendText("\uFFFD");
         AddIsolatedHighSurrogateDiagnostic(sourceOffset);
     }
 
     internal void ConsumeTextFallback(string text, int sourceOffset)
     {
-        FlushPendingUnicode(sourceOffset);
-
         var textValue = text;
         if (UnicodeFallback > 0)
         {
             var fallbackCount = UnicodeFallback;
             fallbackCount = Math.Min(fallbackCount, textValue.Length);
             textValue = textValue.Substring(startIndex: fallbackCount);
-            UnicodeFallback = 0;
+            UnicodeFallback -= fallbackCount;
         }
 
+        if (textValue.Length == 0)
+        {
+            return;
+        }
+
+        FlushPendingUnicode(sourceOffset);
+
         var textBuilder = new StringBuilder(textValue.Length);
+        var controlReported = false;
         for (var index = 0; index < textValue.Length; index++)
         {
             var character = textValue[index];
@@ -264,13 +320,22 @@ internal sealed class RtfParserContext
                     "Surrogate Unicode isolé dans le texte.", "Le surrogate est remplacé par U+FFFD.",
                     RtfDiagnosticConstruction.Text, sourceOffset);
             }
+            else if (IsInvalidControlCharacter(character))
+            {
+                textBuilder.Append('\uFFFD');
+                if (!controlReported)
+                {
+                    AddInvalidControlCharacterDiagnostic(sourceOffset);
+                    controlReported = true;
+                }
+            }
             else
             {
                 textBuilder.Append(character);
             }
         }
 
-        VisibleText.Append(textBuilder);
+        AppendText(textBuilder.ToString());
     }
 
     internal void DrainStreamDiagnostics()
@@ -309,8 +374,7 @@ internal sealed class RtfParserContext
         }
 
         _finalized = true;
-        _document = new RtfDocument(Diagnostics, VisibleText.ToString());
-        VisibleText.Clear();
+        _document = new RtfDocument(Diagnostics, Content.VisibleText, Content.Build());
         Diagnostics.Clear();
         Scopes.Clear();
     }
@@ -322,6 +386,8 @@ internal sealed class RtfParserContext
         var frame = new RtfScopeFrame(parent, UnicodeFallbackCount)
         {
             IsIgnored = parent.IsIgnored,
+            IsMetadata = parent.IsMetadata,
+            Characteristics = parent.Characteristics,
         };
         Scopes.Push(frame);
     }
@@ -337,6 +403,17 @@ internal sealed class RtfParserContext
 
     internal bool IsCurrentScopeIgnored =>
         Scopes.Count > 0 && Scopes.Peek().IsIgnored;
+
+    private void AddInvalidControlCharacterDiagnostic(int? sourceOffset)
+    {
+        AddDiagnostic(
+            RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+            "Caractère de contrôle invalide dans le texte.", "Le caractère est remplacé par U+FFFD.",
+            RtfDiagnosticConstruction.Text, sourceOffset);
+    }
+
+    private static bool IsInvalidControlCharacter(char character) =>
+        char.IsControl(character) && character is not ('\t' or '\r' or '\n');
 
     private static bool IsWithinUnicodeRange(int value)
     {

@@ -156,7 +156,7 @@ internal static class RtfEncoding
             characters[0x8E] = '\u017D';
             characters[0x91] = '\u2018';
             characters[0x92] = '\u2019';
-            characters[0x93] = '\u201D';
+            characters[0x93] = '\u201C';
             characters[0x94] = '\u201D';
             characters[0x95] = '\u2022';
             characters[0x96] = '\u2013';

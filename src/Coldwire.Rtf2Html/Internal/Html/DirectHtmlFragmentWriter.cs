@@ -23,8 +23,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         _output = output ?? throw new ArgumentNullException(nameof(output));
     }
 
-    internal IReadOnlyList<HtmlDiagnostic> Diagnostics =>
-        Array.AsReadOnly(_diagnostics.ToArray());
+    internal IReadOnlyList<HtmlDiagnostic> Diagnostics => Array.AsReadOnly(_diagnostics.ToArray());
 
     public HtmlFragmentResult GetResult()
     {
@@ -41,10 +40,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (!_documentStarted)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
-                "Fin de document sans début.",
-                "La fin de document est ignorée.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
+                "Fin de document sans début.", "La fin de document est ignorée.",
                 HtmlDiagnosticConstruction.SemanticTree);
             return;
         }
@@ -52,10 +49,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (_openTags.Count > 0)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
-                "Le document se termine avec des balises ouvertes.",
-                "Les balises ouvertes sont fermées lors de la finalisation.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
+                "Le document se termine avec des balises ouvertes.", "Les balises ouvertes sont fermées lors de la finalisation.",
                 HtmlDiagnosticConstruction.SemanticTree);
         }
 
@@ -81,10 +76,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (level < 1 || level > 6)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
-                "Niveau de titre hors limites.",
-                "Le titre est omis.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
+                "Niveau de titre hors limites.", "Le titre est omis.",
                 HtmlDiagnosticConstruction.Tag);
             return;
         }
@@ -113,8 +106,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             (_openTags.Peek().Name is "Table" or "TableHead" or "TableBody" or "TableRow"))
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
                 "Texte placé directement sous une structure de tableau.",
                 "Le texte est omis.",
                 HtmlDiagnosticConstruction.SemanticTree);
@@ -128,10 +120,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if ((characteristics & ~allowedCharacteristics) != 0)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Warning,
-                HtmlDiagnosticCode.UnsupportedStyle,
-                "Une ou plusieurs caractéristiques de texte sont non prises en charge.",
-                "Les caractéristiques non prises en charge sont ignorées.",
+                HtmlDiagnosticSeverity.Warning, HtmlDiagnosticCode.UnsupportedStyle,
+                "Une ou plusieurs caractéristiques de texte sont non prises en charge.", "Les caractéristiques non prises en charge sont ignorées.",
                 HtmlDiagnosticConstruction.Style);
         }
 
@@ -139,10 +129,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (invalidCount > 0)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Warning,
-                HtmlDiagnosticCode.InvalidTextCharacter,
-                "Un ou plusieurs caractères texte sont invalides.",
-                "Les caractères sont remplacés par U+FFFD.",
+                HtmlDiagnosticSeverity.Warning, HtmlDiagnosticCode.InvalidTextCharacter,
+                "Un ou plusieurs caractères texte sont invalides.", "Les caractères sont remplacés par U+FFFD.",
                 HtmlDiagnosticConstruction.Text);
         }
 
@@ -196,10 +184,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         {
             _linkStates.Push(false);
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Warning,
-                HtmlDiagnosticCode.UnsafeUri,
-                "URI de lien refusée.",
-                "Lien rendu sans ancre.",
+                HtmlDiagnosticSeverity.Warning, HtmlDiagnosticCode.UnsafeUri,
+                "URI de lien refusée.", "Lien rendu sans ancre.",
                 HtmlDiagnosticConstruction.Uri);
             return;
         }
@@ -207,7 +193,7 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         _linkStates.Push(true);
         var attribute = HtmlEncoders.EncodeAttribute(normalized ?? string.Empty, out _);
         _openTags.Push(HtmlTags.Link);
-        WriteLiteral("<a href=\"" + attribute + "\">");
+        WriteLiteral($"<a href=\"{attribute}\">");
     }
 
     public void WriteLinkEnd()
@@ -215,10 +201,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (_linkStates.Count == 0)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
-                "Fin de lien inattendue.",
-                "La fin de lien est ignorée.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
+                "Fin de lien inattendue.", "La fin de lien est ignorée.",
                 HtmlDiagnosticConstruction.SemanticTree);
             return;
         }
@@ -285,10 +269,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (image is null)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.ImageOmitted,
-                "Image null.",
-                "Image omise.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.ImageOmitted,
+                "Image null.", "Image omise.",
                 HtmlDiagnosticConstruction.Image);
             return;
         }
@@ -297,10 +279,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
             image.Uri.Context != HtmlUriContext.Image)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Warning,
-                HtmlDiagnosticCode.ImageOmitted,
-                "URI d'image refusée.",
-                "Image omise.",
+                HtmlDiagnosticSeverity.Warning, HtmlDiagnosticCode.ImageOmitted,
+                "URI d'image refusée.", "Image omise.",
                 HtmlDiagnosticConstruction.Image);
             return;
         }
@@ -310,14 +290,12 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (invalidCount > 0)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Warning,
-                HtmlDiagnosticCode.InvalidTextCharacter,
-                "Un ou plusieurs caractères du texte alternatif sont invalides.",
-                "Le texte alternatif est encodé avec remplacement ou omission.",
+                HtmlDiagnosticSeverity.Warning, HtmlDiagnosticCode.InvalidTextCharacter,
+                "Un ou plusieurs caractères du texte alternatif sont invalides.", "Le texte alternatif est encodé avec remplacement ou omission.",
                 HtmlDiagnosticConstruction.Attribute);
         }
 
-        WriteLiteral("<img src=\"" + source + "\" alt=\"" + alt + "\" />");
+        WriteLiteral($"<img src=\"{source}\" alt=\"{alt}\" />");
     }
 
     public void WriteDiagnosticReplacement(string replacement)
@@ -352,10 +330,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (_openTags.Count == 0)
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
-                "Fin de balise inattendue.",
-                "La fin de balise est ignorée.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
+                "Fin de balise inattendue.", "La fin de balise est ignorée.",
                 HtmlDiagnosticConstruction.SemanticTree);
             return;
         }
@@ -364,10 +340,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         if (!string.Equals(current.Name, tag.Name, StringComparison.Ordinal))
         {
             AddDiagnostic(
-                HtmlDiagnosticSeverity.Error,
-                HtmlDiagnosticCode.MalformedSemanticTree,
-                "Fin de balise déséquilibrée.",
-                "La fermeture précédente est ignorée.",
+                HtmlDiagnosticSeverity.Error, HtmlDiagnosticCode.MalformedSemanticTree,
+                "Fin de balise déséquilibrée.", "La fermeture précédente est ignorée.",
                 HtmlDiagnosticConstruction.SemanticTree);
             return;
         }
@@ -382,19 +356,8 @@ internal sealed class DirectHtmlFragmentWriter : IHtmlFragmentWriter
         _output.Write(value);
     }
 
-    private void AddDiagnostic(
-        HtmlDiagnosticSeverity severity,
-        HtmlDiagnosticCode code,
-        string message,
-        string action,
-        HtmlDiagnosticConstruction construction)
+    private void AddDiagnostic(HtmlDiagnosticSeverity severity, HtmlDiagnosticCode code, string message, string action, HtmlDiagnosticConstruction construction)
     {
-        _diagnostics.Add(new HtmlDiagnostic(
-            severity,
-            code,
-            message,
-            action,
-            construction,
-            null));
+        _diagnostics.Add(new HtmlDiagnostic(severity, code, message, action, construction, null));
     }
 }

@@ -30,6 +30,8 @@ Une construction inconnue ne doit pas supprimer silencieusement le texte qui sui
 
 Chaque destination ignorée, image omise ou objet non rendu produit un diagnostic.
 
+Exception : les tables de métadonnées `\fonttbl`, `\colortbl`, `\stylesheet` et `\info` ne portent aucun texte visible et sont ignorées sans diagnostic, contenu compris.
+
 TODO : définir la règle exacte de comparaison du texte, notamment la normalisation des espaces, retours à la ligne et caractères Unicode.
 
 ## Structure HTML

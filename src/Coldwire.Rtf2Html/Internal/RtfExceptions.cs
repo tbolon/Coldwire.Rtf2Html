@@ -11,7 +11,17 @@ namespace Coldwire.Rtf2Html.Internal;
 /// Crée une erreur globale avec un message ne révélant pas le contenu RTF complet.
 /// </remarks>
 /// <param name="message">Description concise de l'erreur globale.</param>
-internal class RtfParseException(string message) : Exception(message)
+/// <param name="innerException">Erreur d'origine, le cas échéant.</param>
+internal class RtfParseException(string message, Exception? innerException = null) : Exception(message, innerException)
+{
+}
+
+/// <summary>
+/// Représente une erreur d'entrée/sortie pendant la lecture de la source.
+/// </summary>
+/// <param name="message">Description concise de l'erreur.</param>
+/// <param name="innerException">Erreur d'entrée/sortie d'origine.</param>
+internal sealed class RtfIoException(string message, Exception innerException) : RtfParseException(message, innerException)
 {
 }
 

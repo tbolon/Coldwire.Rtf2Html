@@ -15,5 +15,10 @@ internal sealed class RtfScopeFrame
 
     internal bool IsIgnored { get; set; } = false;
 
+    /// <summary>Indique que la portée appartient à une table de métadonnées.</summary>
+    internal bool IsMetadata { get; set; }
+
     internal int UnicodeFallbackCount { get; set; }
+
+    internal HtmlTextCharacteristics Characteristics { get; set; }
 }

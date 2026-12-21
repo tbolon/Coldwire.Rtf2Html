@@ -35,10 +35,26 @@ internal static class RtfParser
         registry.RegisterTokenKind(RtfTokenKind.Text, new RtfTextHandler());
         registry.RegisterTokenKind(RtfTokenKind.Binary, new RtfBinaryHandler());
 
-        foreach (var token in lexer.ReadAll())
+        var hasGroup = false;
+        try
         {
-            registry.Resolve(token).Handle(context, token);
+            foreach (var token in lexer.ReadAll())
+            {
+                hasGroup |= token.Kind == RtfTokenKind.GroupStart;
+                context.CurrentOffset = token.SourceOffset;
+                registry.Resolve(token).Handle(context, token);
+            }
         }
+        catch (IOException exception)
+        {
+            throw new RtfIoException("La lecture de la source RTF a échoué.", exception);
+        }
+
+        if (!hasGroup)
+        {
+            throw new RtfParseException("La source ne contient aucun groupe RTF.");
+        }
+
         context.FinalizeDocument();
         return context.Document;
     }
