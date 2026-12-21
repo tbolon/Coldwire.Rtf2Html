@@ -1,6 +1,6 @@
 # Conception — première version utilisable
 
-**Statut :** proposé le 2026-12-21, à approuver
+**Statut :** approuvé le 2026-12-21, avec la décision 1 modifiée
 **Dépendances :** lecture/encodage, diagnostics/récupération, writer HTML sécurisé, éléments sémantiques
 
 ## Intent et pourquoi
@@ -25,7 +25,7 @@ La conversion doit être tolérante : une construction non gérée garde son tex
 - migrer l'ancien HTML ;
 - entrées `Stream` et `TextReader` publiques (elles restent internes) ;
 - mode strict public, handlers, images, objets ;
-- couleurs, polices, tailles, alignement ;
+- rendu des couleurs, polices, tailles et alignement ;
 - titres, listes, tableaux, liens et champs structurés ;
 - publication NuGet.
 
@@ -126,8 +126,37 @@ En sont exclus : les destinations `\*`, les tables de métadonnées et les donn�
 
 - Aucun control word inconnu ne supprime de texte.
 - Sur une entrée `string`, `\binN` est ignoré avec un diagnostic et tout le texte suivant reste visible.
-- Une police déclarant un `\fcharset` autre que 0, 1 ou 2 n'est pas décodée dans cette version : chaque `\'hh` de valeur `80` ou plus écrit avec elle produit un diagnostic `UnknownCodePage`. Cela impose de lire `\fN` et `\fcharsetN`, en interne.
+- Les `\'hh` sont décodés selon le jeu de caractères de la police courante (voir ci-dessous).
 - Les caractères écrits avec `\uN` ne dépendent pas de la police et restent exacts.
+
+## Jeux de caractères et pages de code
+
+La table `\fonttbl` est lue en interne : `\fN`, `\fcharsetN` et `\cpgN`.
+La police courante suit les groupes ; `\plain` revient à la police `\deffN`.
+
+La page de code d'un `\'hh` est, dans l'ordre : le `\cpg` de la police, puis son `\fcharset`, puis celle du document.
+
+| `\fcharset` | Page de code |
+| --- | --- |
+| absent, 1 (défaut) | document |
+| 0 (ANSI) | 1252, ou 65001 si le document est en UTF-8 |
+| 2 (Symbol) | 1252, pour que les puces restent lisibles |
+| 77 (Mac) | 10000 |
+| 128, 129, 130, 134, 136 (japonais, coréen, Johab, chinois) | 932, 949, 1361, 936, 950 |
+| 161, 162, 163 (grec, turc, vietnamien) | 1253, 1254, 1258 |
+| 177, 178, 186 (hébreu, arabe, baltique) | 1255, 1256, 1257 |
+| 204, 222, 238 (cyrillique, thaï, Europe centrale) | 1251, 874, 1250 |
+| 254 (PC 437) | 437 |
+
+`\ansicpg` et `\cpg` acceptent les mêmes pages, ainsi que 437, 850 (`\pc`, `\pca`) et 65001.
+
+Tout autre jeu reste non décodé : la page du document est utilisée et un `\'hh` de valeur `80` ou plus produit un diagnostic `UnknownCodePage`.
+Une séquence invalide est remplacée par `U+FFFD` avec un diagnostic, sans retirer les caractères voisins.
+Le second octet d'un caractère asiatique est reconnu qu'il soit écrit en `\'hh`, en ASCII ou en symbole échappé.
+
+Les pages de code viennent du package Microsoft `System.Text.Encoding.CodePages`.
+Il est inclus dans .NET 8, et .NET Framework 4.7.2 fournit ces pages nativement : aucune référence de package n'est donc ajoutée, ni table maison.
+Le fournisseur est appelé directement, sans enregistrement global dans le processus de l'appelant.
 
 ## Diagnostics et bruit
 
@@ -173,21 +202,22 @@ Chaque fixture vérifie le texte extrait, les balises émises et l'absence d'exc
 
 - les zones de texte dessinées (`\*\shpinst`) sont perdues ;
 - en-têtes, pieds de page et notes d'un RTF externe apparaissent dans le texte ;
-- les jeux de caractères par police sont signalés mais non décodés ;
+- les polices associées de Word (`\loch`, `\hich`, `\dbch`) ne sont pas distinguées ;
+- les octets non ASCII bruts d'un `Stream` suivent la page du document, pas la police ;
 - les fixtures sont écrites à la main tant que le corpus `RichTextBox` n'existe pas.
 
-## Décisions à approuver
+## Décisions approuvées
 
-1. **Jeux de caractères par police** — proposé : signaler sans décoder. Alternative : décoder dès cette version, nécessaire si du texte non occidental (Europe centrale, grec, cyrillique) est attendu ; cela ajoute des tables ou un package.
-2. **Espaces et tabulations** — proposé : espaces insécables, qui fonctionnent sans CSS. Alternative : laisser le HTML les réduire.
-3. **Diagnostics** — proposé : taire la mise en page sans effet sur le texte. Alternative : tout signaler.
-4. **Texte non RTF** — proposé : exception. Alternative : l'encoder comme texte brut avec un diagnostic.
-5. **Exigences reportées** — proposé : ni comptage séparé des données non rendues (la liste des diagnostics suffit), ni mode strict, ni `Stream` public dans cette version. `docs/requirements.md` sera aligné à l'implémentation.
+1. **Jeux de caractères par police** — décodés dès cette version ; ce qui reste non décodé est signalé.
+2. **Espaces et tabulations** — espaces insécables, qui fonctionnent sans CSS.
+3. **Diagnostics** — la mise en page sans effet sur le texte est tue.
+4. **Texte non RTF** — exception.
+5. **Exigences reportées** — ni comptage séparé des données non rendues, ni mode strict, ni `Stream` public dans cette version.
 
 ## Critères de sortie
 
 - une application `net472` et une application `net8.0` convertissent la valeur de `RichTextBox.Rtf` par un seul appel public ;
-- les écarts du tableau sont corrigés ou, pour `\fcharset`, diagnostiqués ;
+- les écarts du tableau sont corrigés ;
 - tous les tests passent sur les deux frameworks ;
 - `README.md` donne un exemple d'appel.
 

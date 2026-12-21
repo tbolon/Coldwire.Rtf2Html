@@ -2,7 +2,7 @@
 
 Bibliothèque .NET destinée à convertir du contenu RTF en fragment HTML autonome.
 
-> **État :** projet en phase de cadrage ; aucune API publique ni version NuGet n'est encore publiée.
+> **État :** première version utilisable ; aucun package NuGet n'est encore publié.
 
 ## Objectif
 
@@ -16,7 +16,21 @@ TODO : publier le nom et la version du package NuGet.
 
 ## Exemple
 
-TODO : ajouter un exemple une fois le nom et les signatures de l'API publique stabilisés.
+```csharp
+using Coldwire.Rtf2Html;
+
+var result = RtfConverter.ToHtml(richTextBox.Rtf);
+
+string html = result.Html; // fragment Unicode, sans <html> ni <body>
+
+foreach (var diagnostic in result.Diagnostics)
+{
+    Console.WriteLine($"{diagnostic.Code} : {diagnostic.Message}");
+}
+```
+
+Une anomalie locale garde le texte et produit un diagnostic.
+`RtfConversionException` signale une source qui n'est pas du RTF ou qui dépasse une limite de protection.
 
 ## Fonctionnalités prévues
 
