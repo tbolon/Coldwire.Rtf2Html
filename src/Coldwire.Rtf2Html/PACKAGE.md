@@ -32,6 +32,8 @@ foreach (RtfDiagnostic diagnostic in result.Diagnostics)
 Couleurs, polices, tailles, alignement, images, objets, ainsi que la structure des titres, listes, tableaux, liens et champs.
 Leur texte visible est conservé.
 
-## Attribution
+## Licence
+
+Licence MIT, Copyright (c) 2026 Thomas Bolon.
 
 Le paquet joint `LICENSE-RtfPipe.txt` : RtfPipe, licence MIT, Copyright (c) 2018 Eric Domke.

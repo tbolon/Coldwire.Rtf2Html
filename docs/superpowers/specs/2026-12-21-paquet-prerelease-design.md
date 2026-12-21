@@ -23,12 +23,10 @@ Publication automatique, tag, release GitHub, signature du paquet.
 `AGENTS.md` interdisait toute publication NuGet et toute automatisation de release.
 La règle est resserrée : publication uniquement par déclenchement manuel, aucune sortie de paquet commitée.
 
-## Décisions du propriétaire avant publication
+## Décisions du propriétaire
 
-| Sujet | Proposition |
+| Sujet | État |
 | --- | --- |
-| Licence du dépôt | MIT : ajouter `LICENSE` et `PackageLicenseExpression` |
-| Nom du paquet | `Coldwire.Rtf2Html`, libre sur nuget.org le 2026-12-21 |
-| Clé NuGet | secret `NUGET_API_KEY` dans un environnement GitHub `nuget` avec approbation requise ; clé limitée à ce paquet |
-
-Sans licence, les utilisateurs du paquet n'ont aucun droit d'usage explicite.
+| Licence du dépôt | décidée le 2026-12-21 : MIT (`LICENSE`, `PackageLicenseExpression`) |
+| Nom du paquet | décidé le 2026-12-21 : `Coldwire.Rtf2Html` |
+| Clé NuGet | à créer avant publication : secret `NUGET_API_KEY` dans un environnement GitHub `nuget` avec approbation requise ; clé limitée à ce paquet |
