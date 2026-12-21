@@ -12,7 +12,8 @@ La priorité du convertisseur est de préserver le texte visible et d'exposer le
 
 ## Installation
 
-TODO : publier le nom et la version du package NuGet.
+Aucun paquet n'est encore publié.
+Le paquet prerelease se construit localement avec `dotnet pack src/Coldwire.Rtf2Html --configuration Release --output artifacts` ; voir la [spécification du paquet](docs/superpowers/specs/2026-12-21-paquet-prerelease-design.md).
 
 ## Exemple
 

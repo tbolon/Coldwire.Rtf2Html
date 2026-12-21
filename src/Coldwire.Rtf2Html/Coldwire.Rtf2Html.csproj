@@ -9,11 +9,17 @@
     <PackageProjectUrl>https://github.com/tbolon/Coldwire.Rtf2Html</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>rtf;html;converter</PackageTags>
-    <Version>0.1.0</Version>
+    <Version>0.1.0-preview.1</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Symboles portables et SourceLink (fourni par le SDK pour GitHub). -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
     <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
     <None Include="..\..\LICENSE-RtfPipe.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
