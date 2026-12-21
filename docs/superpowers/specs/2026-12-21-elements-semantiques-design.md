@@ -1,6 +1,6 @@
 # Conception — construction des éléments sémantiques
 
-**Statut :** proposé, à approuver avant toute implémentation
+**Statut :** approuvé le 2026-12-21
 **Dépendances :** lecture/encodage, diagnostics/récupération, architecture stateful du parser, writer HTML sécurisé
 
 ## Intent et pourquoi
@@ -38,19 +38,22 @@ Un seul passage, pas d'AST intermédiaire, conforme à l'architecture stateful a
 
 Plus proche de RtfPipe et mieux découplé, mais ajoute un second modèle en mémoire sans besoin démontré pour ce périmètre.
 
-## Règles proposées
+## Règles
 
 - Un paragraphe vide est conservé sous forme de `<p><br /></p>`, pour préserver les lignes blanches de `RichTextBox`.
 - Le `\par` final d'un document RichEdit ne crée pas de paragraphe vide supplémentaire.
 - `\tab` reste un caractère tabulation dans le texte.
+- `\sect`, `\page` et `\` suivi d'un retour à la ligne terminent le paragraphe comme `\par`.
+- Un caractère de contrôle invalide devient `U+FFFD` dès le parsing, pour que son diagnostic reste dans l'ordre de lecture.
+- Les caractères nuls bruts de la source sont ignorés.
 - `\cell` et `\row` restent des séparateurs textuels jusqu'à la spécification des tableaux.
 - Un control word de mise en forme non pris en charge conserve le texte et produit un diagnostic.
 
-## Questions à trancher
+## Décisions
 
-1. Le périmètre ci-dessus est-il le bon premier incrément ?
-2. Les lignes blanches doivent-elles être conservées par `<p><br /></p>` ou omises ?
-3. Les diagnostics répétés (`\fs`, `\f`, `\cf` à chaque run) doivent-ils être agrégés par control word avec un compteur ?
+1. Le périmètre ci-dessus est le premier incrément.
+2. Les lignes blanches sont conservées par `<p><br /></p>`.
+3. Les diagnostics ne sont pas agrégés : un diagnostic par occurrence, comme auparavant. L'agrégation reste une question ouverte.
 
 ## Validation
 

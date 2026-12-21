@@ -169,7 +169,8 @@ Les règles temporaires déjà approuvées restent :
 - les caractères hors BMP sont représentés lorsqu'ils sont disponibles ;
 - deux valeurs `\uN` consécutives formant une paire haute/basse valide représentent un caractère hors BMP ;
 - une valeur UTF-16 haute doit être comprise entre 0xD800 et 0xDBFF et une valeur basse entre 0xDC00 et 0xDFFF ; le caractère est obtenu avec `0x10000 + ((high - 0xD800) * 0x400) + (low - 0xDC00)` ;
-- aucune valeur de substitution `?` ou caractère suivant ne peut être placée entre les deux composants d'une paire pour produire un caractère hors BMP ;
+- jusqu'à `\ucN` caractères de substitution peuvent suivre chacun des deux composants, comme dans `\u-10179?\u-8704?` ; ils sont retirés sans séparer la paire ;
+- tout autre texte, symbole, mot de contrôle ou frontière de groupe entre les deux composants sépare la paire (révision approuvée le 2026-12-21) ;
 - une paire incomplète ou un surrogate isolé est remplacé par `U+FFFD` avec diagnostic `INVALID-SURROGATE` ;
 - `\ucN` doit être compris entre 0 et 32 inclus ;
 - une valeur négative ou supérieure à 32 produit `INVALID-UNICODE-FALLBACK` ;

@@ -41,6 +41,7 @@ internal static class RtfParser
             foreach (var token in lexer.ReadAll())
             {
                 hasGroup |= token.Kind == RtfTokenKind.GroupStart;
+                context.CurrentOffset = token.SourceOffset;
                 registry.Resolve(token).Handle(context, token);
             }
         }

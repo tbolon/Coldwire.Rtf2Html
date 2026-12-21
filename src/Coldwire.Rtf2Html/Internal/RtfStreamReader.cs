@@ -284,13 +284,7 @@ internal sealed class RtfStreamReader : TextReader
                 _decoderHasPendingBytes = false;
                 for (var index = 0; index < charsUsed; index++)
                 {
-                    var character = charBuffer[index];
-                    if (_encoding.CodePage == 1252 && character == '\u201C')
-                    {
-                        character = '\u201D';
-                    }
-
-                    _characters.Enqueue(character);
+                    _characters.Enqueue(charBuffer[index]);
                 }
             }
             else

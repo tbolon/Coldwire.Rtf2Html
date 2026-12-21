@@ -16,4 +16,6 @@ internal sealed class RtfScopeFrame
     internal bool IsIgnored { get; set; } = false;
 
     internal int UnicodeFallbackCount { get; set; }
+
+    internal HtmlTextCharacteristics Characteristics { get; set; }
 }

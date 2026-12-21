@@ -76,10 +76,6 @@ internal static class RtfControlWords
     /// <summary>Mots de contrôle qui représentent eux-mêmes un texte visible.</summary>
     public static readonly Dictionary<string, string> TextControlWords = new(StringComparer.OrdinalIgnoreCase)
     {
-        [Par] = "\n",
-        ["line"] = "\n",
-        ["sect"] = "\n",
-        ["page"] = "\n",
         ["row"] = "\n",
         ["tab"] = "\t",
         ["cell"] = "\t",
@@ -93,6 +89,16 @@ internal static class RtfControlWords
         ["rquote"] = "\u2019",
         ["ldblquote"] = "\u201C",
         ["rdblquote"] = "\u201D",
+    };
+
+    public const string Line = "line";
+
+    /// <summary>Mots de contrôle qui terminent le paragraphe courant.</summary>
+    public static readonly HashSet<string> ParagraphEndControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Par,
+        "sect",
+        "page"
     };
 
     /// <summary>Destinations de métadonnées dont le contenu n'est jamais du texte visible.</summary>
@@ -111,7 +117,11 @@ internal static class RtfControlWords
         Stylesheet,
         Info,
         Pict,
-        "line",
+        "b",
+        "i",
+        "ul",
+        "ulnone",
+        Line,
         "sect",
         "page",
         "row",
@@ -154,13 +164,13 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
 
         if (!string.Equals(controlWord.Name, RtfControlWords.U, StringComparison.OrdinalIgnoreCase))
         {
-            context.FlushPendingUnicode(controlWord.SourceOffset);
-
             // Un mot de contrôle compte pour un caractère de substitution \ucN.
             if (context.TrySkipUnicodeFallback())
             {
                 return;
             }
+
+            context.FlushPendingUnicode(controlWord.SourceOffset);
         }
 
         if (RtfControlWords.IgnoredDestinations.Contains(controlWord.Name))
@@ -176,7 +186,17 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
                 RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
         }
 
-        if (RtfControlWords.TextControlWords.TryGetValue(controlWord.Name, out var text))
+        ApplyCharacterStyle(context, controlWord);
+
+        if (RtfControlWords.ParagraphEndControlWords.Contains(controlWord.Name))
+        {
+            context.EndParagraph();
+        }
+        else if (string.Equals(controlWord.Name, RtfControlWords.Line, StringComparison.OrdinalIgnoreCase))
+        {
+            context.AppendLineBreak();
+        }
+        else if (RtfControlWords.TextControlWords.TryGetValue(controlWord.Name, out var text))
         {
             context.AppendText(text);
         }
@@ -235,6 +255,30 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
             }
         }
     }
+
+    private static void ApplyCharacterStyle(RtfParserContext context, RtfControlWordToken controlWord)
+    {
+        // Une valeur 0 désactive le style ; son absence l'active.
+        var enabled = controlWord.Value != 0;
+        switch (controlWord.Name)
+        {
+            case "b":
+                context.SetCharacteristic(HtmlTextCharacteristics.Bold, enabled);
+                break;
+            case "i":
+                context.SetCharacteristic(HtmlTextCharacteristics.Italic, enabled);
+                break;
+            case "ul":
+                context.SetCharacteristic(HtmlTextCharacteristics.Underline, enabled);
+                break;
+            case "ulnone":
+                context.SetCharacteristic(HtmlTextCharacteristics.Underline, false);
+                break;
+            case RtfControlWords.Plain:
+                context.Scopes.Peek().Characteristics = HtmlTextCharacteristics.None;
+                break;
+        }
+    }
 }
 
 internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
@@ -243,8 +287,6 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
     {
         context.DrainStreamDiagnostics();
         var controlSymbol = (RtfControlSymbolToken)token;
-        context.FlushPendingUnicode(controlSymbol.SourceOffset);
-
         if (controlSymbol.Symbol != '\'')
         {
             context.FlushPendingHexBytes(controlSymbol.SourceOffset);
@@ -256,6 +298,13 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
             return;
         }
 
+        context.FlushPendingUnicode(controlSymbol.SourceOffset);
+
+        if (controlSymbol.Symbol is '\r' or '\n')
+        {
+            context.EndParagraph();
+        }
+
         var literal = controlSymbol.Symbol switch
         {
             '{' => "{",
@@ -264,7 +313,6 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
             '~' => "\u00A0",
             '_' => "\u2011",
             '-' => "\u00AD",
-            '\r' or '\n' => "\n",
             _ => null,
         };
         if (literal is not null)
@@ -299,8 +347,8 @@ internal sealed class RtfTextHandler : IRtfTokenHandler
         context.DrainStreamDiagnostics();
         var text = (RtfTextToken)token;
 
-        // Les retours à la ligne bruts mettent en forme la source RTF et ne sont pas du texte.
-        var value = text.Text.Replace("\r", string.Empty).Replace("\n", string.Empty);
+        // Les retours à la ligne et caractères nuls bruts appartiennent à la source RTF, pas au texte.
+        var value = text.Text.Replace("\r", string.Empty).Replace("\n", string.Empty).Replace("\0", string.Empty);
         if (value.Length == 0)
         {
             return;
