@@ -11,17 +11,102 @@ internal static class RtfEncoding
         EncoderFallback.ExceptionFallback,
         DecoderFallback.ExceptionFallback);
 
-    internal static Encoding CreateStrict(Encoding encoding)
+    /// <summary>Pages de code décodées, en plus de 1252 et 65001.</summary>
+    private static readonly HashSet<int> ExtendedCodePages =
+    [
+        437, 850, 874, 932, 936, 949, 950,
+        1250, 1251, 1253, 1254, 1255, 1256, 1257, 1258,
+        1361, 10000,
+    ];
+
+    /// <summary>Encodage strict d'une page de code, ou null si elle n'est pas disponible.</summary>
+    internal static Encoding? TryGetStrict(int codePage) => codePage switch
     {
-        if (encoding.CodePage == 1252)
+        1252 => Windows1252,
+        65001 => StrictUtf8,
+        _ => TryCreate(codePage, DecoderFallback.ExceptionFallback),
+    };
+
+    internal static Encoding CreateStrict(Encoding encoding) =>
+        TryGetStrict(encoding.CodePage) ?? throw new NotSupportedException("Page de code non prise en charge.");
+
+    /// <summary>
+    /// Décode des octets en remplaçant chaque séquence invalide par U+FFFD, sans perdre le reste.
+    /// </summary>
+    internal static string DecodeWithReplacement(int codePage, byte[] bytes)
+    {
+        if (codePage == 1252)
         {
-            return Windows1252;
+            var characters = new char[bytes.Length];
+            for (var index = 0; index < bytes.Length; index++)
+            {
+                characters[index] = Windows1252Encoding.Decode(bytes[index]);
+            }
+
+            return new string(characters);
         }
 
-        return Encoding.GetEncoding(
-            encoding.CodePage,
-            EncoderFallback.ExceptionFallback,
-            DecoderFallback.ExceptionFallback);
+        var fallback = new DecoderReplacementFallback("\uFFFD");
+        var encoding = codePage == 65001
+            ? Encoding.GetEncoding(65001, EncoderFallback.ExceptionFallback, fallback)
+            : TryCreate(codePage, fallback)!;
+        return encoding.GetString(bytes);
+    }
+
+    /// <summary>Indique que la séquence se termine par le premier octet d'un caractère sur deux octets.</summary>
+    internal static bool EndsWithLeadByte(int codePage, List<byte> bytes)
+    {
+        if (codePage is not (932 or 936 or 949 or 950 or 1361))
+        {
+            return false;
+        }
+
+        var index = 0;
+        while (index < bytes.Count)
+        {
+            var value = bytes[index];
+            var isLead = codePage switch
+            {
+                932 => value is >= 0x81 and <= 0x9F or >= 0xE0 and <= 0xFC,
+                1361 => value is >= 0x84 and <= 0xD3 or >= 0xD8 and <= 0xDE or >= 0xE0 and <= 0xF9,
+                _ => value is >= 0x81 and <= 0xFE,
+            };
+
+            if (isLead && index == bytes.Count - 1)
+            {
+                return true;
+            }
+
+            index += isLead ? 2 : 1;
+        }
+
+        return false;
+    }
+
+    private static Encoding? TryCreate(int codePage, DecoderFallback fallback)
+    {
+        if (!ExtendedCodePages.Contains(codePage))
+        {
+            return null;
+        }
+
+        try
+        {
+#if NET
+            // Fourni par System.Text.Encoding.CodePages, inclus dans .NET ; aucun enregistrement global.
+            return CodePagesEncodingProvider.Instance.GetEncoding(codePage, EncoderFallback.ExceptionFallback, fallback);
+#else
+            return Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, fallback);
+#endif
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private sealed class Windows1252Encoding : Encoding
@@ -130,6 +215,8 @@ internal static class RtfEncoding
             }
             return byteCount;
         }
+
+        internal static char Decode(byte value) => Characters[value];
 
         private static char[] CreateCharacterMap()
         {

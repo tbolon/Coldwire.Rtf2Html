@@ -12,6 +12,8 @@ internal sealed class RtfSemanticBuilder
     private readonly StringBuilder _run = new();
     private readonly StringBuilder _visibleText = new();
     private HtmlTextCharacteristics _runCharacteristics;
+    private bool _collapsesNextSpace = true;
+    private bool _afterCarriageReturn;
 
     /// <summary>Texte brut ajouté, chaque rupture étant représentée par un saut de ligne.</summary>
     internal string VisibleText => _visibleText.ToString();
@@ -29,15 +31,54 @@ internal sealed class RtfSemanticBuilder
             _runCharacteristics = characteristics;
         }
 
-        _run.Append(text);
+        foreach (var character in text)
+        {
+            AppendCharacter(character);
+        }
+
         _visibleText.Append(text);
     }
 
     internal void AppendLineBreak()
     {
+        AddLineBreak();
+        _visibleText.Append('\n');
+    }
+
+    /// <summary>Ajoute un caractère en gardant visibles les blancs que le HTML réduirait.</summary>
+    private void AppendCharacter(char character)
+    {
+        var afterCarriageReturn = _afterCarriageReturn;
+        _afterCarriageReturn = character == '\r';
+
+        switch (character)
+        {
+            case '\n' when afterCarriageReturn:
+                break;
+            case '\r':
+            case '\n':
+                AddLineBreak();
+                break;
+            case '\t':
+                _run.Append('\u00A0', 4);
+                _collapsesNextSpace = false;
+                break;
+            case ' ':
+                _run.Append(_collapsesNextSpace ? '\u00A0' : ' ');
+                _collapsesNextSpace = true;
+                break;
+            default:
+                _run.Append(character);
+                _collapsesNextSpace = false;
+                break;
+        }
+    }
+
+    private void AddLineBreak()
+    {
         FlushRun();
         _inlines.Add(new HtmlLineBreak());
-        _visibleText.Append('\n');
+        _collapsesNextSpace = true;
     }
 
     internal void EndParagraph()
@@ -51,6 +92,7 @@ internal sealed class RtfSemanticBuilder
         }
 
         AddParagraph();
+        _collapsesNextSpace = true;
         _visibleText.Append('\n');
     }
 

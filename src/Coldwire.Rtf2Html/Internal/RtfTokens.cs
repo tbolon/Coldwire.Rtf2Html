@@ -82,11 +82,13 @@ internal sealed class RtfGroupEndToken(int sourceOffset)
 /// <param name="name">Nom alphabétique du contrôle.</param>
 /// <param name="value">Valeur entière facultative.</param>
 /// <param name="sourceOffset">Position temporaire du contrôle.</param>
-internal sealed class RtfControlWordToken(string name, int? value, int sourceOffset)
+/// <param name="hasOversizedValue">La valeur écrite dépasse un entier et a été écartée.</param>
+internal sealed class RtfControlWordToken(string name, int? value, int sourceOffset, bool hasOversizedValue = false)
     : RtfToken(RtfTokenKind.ControlWord, sourceOffset)
 {
     internal string Name { get; } = name;
     internal int? Value { get; } = value;
+    internal bool HasOversizedValue { get; } = hasOversizedValue;
 }
 
 /// <summary>

@@ -10,7 +10,7 @@ public sealed class HtmlWriterArchitectureTests
         var assembly = typeof(HtmlDocument).Assembly;
         var htmlTypes = assembly.GetTypes()
             .Where(type => type.Namespace == "Coldwire.Rtf2Html.Internal" &&
-                type.Name.Contains("Html", StringComparison.Ordinal));
+                type.Name.IndexOf("Html", StringComparison.Ordinal) >= 0);
 
         Assert.All(htmlTypes, type =>
         {
@@ -20,16 +20,16 @@ public sealed class HtmlWriterArchitectureTests
                 System.Reflection.BindingFlags.Static |
                 System.Reflection.BindingFlags.Public |
                 System.Reflection.BindingFlags.NonPublic),
-                method => method.Name.Contains("WriteRaw", StringComparison.OrdinalIgnoreCase));
+                method => method.Name.IndexOf("WriteRaw", StringComparison.OrdinalIgnoreCase) >= 0);
         });
 
         Assert.DoesNotContain(assembly.GetReferencedAssemblies(),
             reference =>
-                reference.Name?.Contains("AngleSharp", StringComparison.OrdinalIgnoreCase) == true ||
-                reference.Name?.Contains("QuestPDF", StringComparison.OrdinalIgnoreCase) == true ||
-                reference.Name?.Contains("System.Drawing", StringComparison.OrdinalIgnoreCase) == true ||
-                reference.Name?.Contains("WinForms", StringComparison.OrdinalIgnoreCase) == true ||
-                reference.Name?.Contains("WPF", StringComparison.OrdinalIgnoreCase) == true);
+                reference.Name?.IndexOf("AngleSharp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                reference.Name?.IndexOf("QuestPDF", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                reference.Name?.IndexOf("System.Drawing", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                reference.Name?.IndexOf("WinForms", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                reference.Name?.IndexOf("WPF", StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class HtmlWriterArchitectureTests
                 parameter.ParameterType == typeof(string) && parameter.Name is "html");
             Assert.DoesNotContain(method.GetParameters(), parameter =>
                 parameter.ParameterType == typeof(string) &&
-                parameter.Name?.Contains("style", StringComparison.OrdinalIgnoreCase) == true);
+                parameter.Name?.IndexOf("style", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         Assert.DoesNotContain(typeof(IHtmlFragmentWriter).GetMethods(),

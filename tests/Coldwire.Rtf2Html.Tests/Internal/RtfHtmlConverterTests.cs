@@ -15,8 +15,8 @@ public sealed class RtfHtmlConverterTests
     [InlineData("{\\rtf1 a\\\nb}", "<p>a</p><p>b</p>")]
     [InlineData(@"{\rtf1 a\sect b\page c}", "<p>a</p><p>b</p><p>c</p>")]
     [InlineData(@"{\rtf1 a\line b}", "<p>a<br />b</p>")]
-    [InlineData(@"{\rtf1 a\pard\tab b}", "<p>a\tb</p>")]
-    [InlineData(@"{\rtf1 a\cell b\row}", "<p>a\tb\n</p>")]
+    [InlineData(@"{\rtf1 a\pard\tab b}", "<p>a\u00A0\u00A0\u00A0\u00A0b</p>")]
+    [InlineData(@"{\rtf1 a\cell b\row}", "<p>a\u00A0\u00A0\u00A0\u00A0b<br /></p>")]
     [InlineData(@"{\rtf1 <a & b>}", "<p>&lt;a &amp; b&gt;</p>")]
     [InlineData(@"{\rtf1}", "")]
     public void ConvertsParagraphsAndBreaks(string rtf, string expected)
@@ -47,12 +47,12 @@ public sealed class RtfHtmlConverterTests
     [Fact]
     public void ReportsDiagnosticsInReadingOrder()
     {
-        var result = RtfHtmlConverter.Convert(@"{\rtf1\fs20 a\u1?b\strike c}");
+        var result = RtfHtmlConverter.Convert(@"{\rtf1\cf1 a\u1?b\strike c}");
 
         Assert.Equal("<p>a\uFFFDbc</p>", result.Html);
         Assert.Collection(
             result.Diagnostics,
-            diagnostic => Assert.Contains("fs", diagnostic.Message),
+            diagnostic => Assert.Contains("cf", diagnostic.Message),
             diagnostic => Assert.Equal(RtfDiagnosticCode.TextDegradation, diagnostic.Code),
             diagnostic => Assert.Contains("strike", diagnostic.Message));
     }
