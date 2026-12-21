@@ -65,13 +65,19 @@ internal sealed class RtfStreamReader : TextReader
         _encoding = RtfEncoding.Windows1252;
         _decoder = _encoding.GetDecoder();
 
-        if (_stream.CanSeek)
+        long length;
+        try
         {
-            var length = _stream.Length;
-            if (length > TemporarySizeLimit)
-            {
-                throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
-            }
+            length = _stream.CanSeek ? _stream.Length : 0;
+        }
+        catch (IOException exception)
+        {
+            throw new RtfIoException("La lecture de la source RTF a échoué.", exception);
+        }
+
+        if (length > TemporarySizeLimit)
+        {
+            throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
         }
     }
 

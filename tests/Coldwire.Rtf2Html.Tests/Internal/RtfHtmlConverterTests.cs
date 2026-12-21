@@ -58,6 +58,42 @@ public sealed class RtfHtmlConverterTests
     }
 
     [Fact]
+    public void ReportsControlCharacterBeforeALaterSurrogateOfTheSameText()
+    {
+        var result = RtfHtmlConverter.Convert("{\\rtf1 a\u0001b\ud800c}");
+
+        Assert.Equal("<p>a\uFFFDb\uFFFDc</p>", result.Html);
+        Assert.Collection(
+            result.Diagnostics,
+            diagnostic => Assert.Contains("contrôle", diagnostic.Message),
+            diagnostic => Assert.Contains("Surrogate", diagnostic.Message));
+    }
+
+    [Theory]
+    [InlineData(@"{\rtf1 \B a\PLAIN b}", "<p><strong>a</strong>b</p>")]
+    [InlineData(@"{\rtf1 \I a\I0 b\Ul c\ULNONE d}", "<p><em>a</em>b<u>c</u>d</p>")]
+    public void StyleControlWordsIgnoreCaseLikeOtherControlWords(string rtf, string expected)
+    {
+        var result = RtfHtmlConverter.Convert(rtf);
+
+        Assert.Equal(expected, result.Html);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void StreamLengthFailureThrowsTypedIoException()
+    {
+        var exception = Assert.Throws<RtfIoException>(() => RtfHtmlConverter.Convert(new FailingLengthStream()));
+
+        Assert.IsType<IOException>(exception.InnerException);
+    }
+
+    private sealed class FailingLengthStream : MemoryStream
+    {
+        public override long Length => throw new IOException("panne");
+    }
+
+    [Fact]
     public void IgnoresRawNullAfterTheDocument()
     {
         var result = RtfHtmlConverter.Convert("{\\rtf1 a\\par}\r\n\0");

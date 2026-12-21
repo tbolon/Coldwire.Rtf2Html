@@ -260,7 +260,7 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
     {
         // Une valeur 0 désactive le style ; son absence l'active.
         var enabled = controlWord.Value != 0;
-        switch (controlWord.Name)
+        switch (controlWord.Name.ToLowerInvariant())
         {
             case "b":
                 context.SetCharacteristic(HtmlTextCharacteristics.Bold, enabled);

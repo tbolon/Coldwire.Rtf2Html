@@ -118,10 +118,7 @@ internal sealed class RtfParserContext
         if (text.Any(IsInvalidControlCharacter))
         {
             text = new string(text.Select(character => IsInvalidControlCharacter(character) ? '\uFFFD' : character).ToArray());
-            AddDiagnostic(
-                RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
-                "Caractère de contrôle invalide dans le texte.", "Le caractère est remplacé par U+FFFD.",
-                RtfDiagnosticConstruction.Text, CurrentOffset);
+            AddInvalidControlCharacterDiagnostic(CurrentOffset);
         }
 
         Content.Append(text, Scopes.Peek().Characteristics);
@@ -294,6 +291,7 @@ internal sealed class RtfParserContext
         FlushPendingUnicode(sourceOffset);
 
         var textBuilder = new StringBuilder(textValue.Length);
+        var controlReported = false;
         for (var index = 0; index < textValue.Length; index++)
         {
             var character = textValue[index];
@@ -321,6 +319,15 @@ internal sealed class RtfParserContext
                     RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
                     "Surrogate Unicode isolé dans le texte.", "Le surrogate est remplacé par U+FFFD.",
                     RtfDiagnosticConstruction.Text, sourceOffset);
+            }
+            else if (IsInvalidControlCharacter(character))
+            {
+                textBuilder.Append('\uFFFD');
+                if (!controlReported)
+                {
+                    AddInvalidControlCharacterDiagnostic(sourceOffset);
+                    controlReported = true;
+                }
             }
             else
             {
@@ -395,6 +402,14 @@ internal sealed class RtfParserContext
 
     internal bool IsCurrentScopeIgnored =>
         Scopes.Count > 0 && Scopes.Peek().IsIgnored;
+
+    private void AddInvalidControlCharacterDiagnostic(int? sourceOffset)
+    {
+        AddDiagnostic(
+            RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+            "Caractère de contrôle invalide dans le texte.", "Le caractère est remplacé par U+FFFD.",
+            RtfDiagnosticConstruction.Text, sourceOffset);
+    }
 
     private static bool IsInvalidControlCharacter(char character) =>
         char.IsControl(character) && character is not ('\t' or '\r' or '\n');
