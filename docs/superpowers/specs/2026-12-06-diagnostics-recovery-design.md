@@ -103,7 +103,7 @@ Exemples :
 
 - control word inconnu ;
 - groupe inconnu ;
-- destination ignorée ;
+- destination ignorée, sauf les tables de métadonnées `\fonttbl`, `\colortbl`, `\stylesheet` et `\info`, ignorées sans diagnostic (révision approuvée le 2026-12-21) ;
 - page de code non prise en charge ;
 - payload binaire non rendu.
 

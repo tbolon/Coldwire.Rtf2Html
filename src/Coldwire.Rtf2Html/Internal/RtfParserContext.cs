@@ -386,6 +386,7 @@ internal sealed class RtfParserContext
         var frame = new RtfScopeFrame(parent, UnicodeFallbackCount)
         {
             IsIgnored = parent.IsIgnored,
+            IsMetadata = parent.IsMetadata,
             Characteristics = parent.Characteristics,
         };
         Scopes.Push(frame);

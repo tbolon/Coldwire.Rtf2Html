@@ -101,14 +101,13 @@ internal static class RtfControlWords
         "page"
     };
 
-    /// <summary>Destinations de métadonnées dont le contenu n'est jamais du texte visible.</summary>
-    public static readonly HashSet<string> IgnoredDestinations = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Tables de métadonnées, ignorées sans diagnostic, contenu compris.</summary>
+    public static readonly HashSet<string> MetadataTables = new(StringComparer.OrdinalIgnoreCase)
     {
         Fonttbl,
         Colortbl,
         Stylesheet,
-        Info,
-        Pict
+        Info
     };
 
     public static readonly HashSet<string> KnownControlWords = new(StringComparer.OrdinalIgnoreCase)
@@ -173,13 +172,15 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
             context.FlushPendingUnicode(controlWord.SourceOffset);
         }
 
-        if (RtfControlWords.IgnoredDestinations.Contains(controlWord.Name))
+        if (RtfControlWords.MetadataTables.Contains(controlWord.Name))
         {
             context.Scopes.Peek().IsIgnored = true;
+            context.Scopes.Peek().IsMetadata = true;
         }
 
         if (string.Equals(controlWord.Name, RtfControlWords.Pict, StringComparison.OrdinalIgnoreCase))
         {
+            context.Scopes.Peek().IsIgnored = true;
             context.AddDiagnostic(
                 RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
                 "Image RTF omise.", "Les données de l'image ne sont pas ajoutées au texte visible.",
@@ -246,7 +247,7 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
 
         if (!string.Equals(controlWord.Name, RtfControlWords.Bin, StringComparison.OrdinalIgnoreCase) || !controlWord.Value.HasValue)
         {
-            if (!RtfControlWords.KnownControlWords.Contains(controlWord.Name))
+            if (!context.Scopes.Peek().IsMetadata && !RtfControlWords.KnownControlWords.Contains(controlWord.Name))
             {
                 context.AddDiagnostic(
                     RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,

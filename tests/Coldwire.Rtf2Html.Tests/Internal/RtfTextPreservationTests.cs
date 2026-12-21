@@ -77,6 +77,33 @@ public sealed class RtfTextPreservationTests
         Assert.Equal("Texte", Parse(rtf).VisibleText);
     }
 
+    [Theory]
+    [InlineData(@"{\rtf1{\fonttbl{\f0\fnil\fcharset0 Calibri;}}Texte}")]
+    [InlineData(@"{\rtf1{\colortbl ;\red255\green0\blue0;}Texte}")]
+    [InlineData(@"{\rtf1{\stylesheet{\s0\snext0 Normal;}{\*\cs10\additive Police;}}Texte}")]
+    [InlineData(@"{\rtf1{\info{\title Titre}{\creatim\yr2026\mo12}}Texte}")]
+    public void MetadataTablesAreIgnoredWithoutDiagnosticEvenInStrictMode(string rtf)
+    {
+        var strictCodes = new HashSet<RtfDiagnosticCode>(Enum.GetValues<RtfDiagnosticCode>());
+
+        var document = RtfParser.Parse(new RtfSource(rtf), strictCodes);
+
+        Assert.Equal("Texte", document.VisibleText);
+        Assert.Empty(document.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData(@"{\rtf1{\colortbl;}\red255 Texte}", 1)]
+    [InlineData(@"{\rtf1{\*\generator\red255 x;}Texte}", 2)]
+    public void UnsupportedControlWordsOutsideMetadataTablesStayDiagnosed(string rtf, int expectedCount)
+    {
+        var document = Parse(rtf);
+
+        Assert.Equal("Texte", document.VisibleText);
+        Assert.Equal(expectedCount, document.Diagnostics.Count);
+        Assert.All(document.Diagnostics, diagnostic => Assert.Equal(RtfDiagnosticCode.UnsupportedConstruction, diagnostic.Code));
+    }
+
     [Fact]
     public void PictureDataIsOmittedWithDiagnostic()
     {
