@@ -98,6 +98,25 @@ internal sealed class RtfParserContext
         VisibleText.Append(decoded);
     }
 
+    internal bool TrySkipUnicodeFallback()
+    {
+        if (UnicodeFallback <= 0 || IsCurrentScopeIgnored)
+        {
+            return false;
+        }
+
+        UnicodeFallback--;
+        return true;
+    }
+
+    internal void AppendText(string text)
+    {
+        if (!IsCurrentScopeIgnored)
+        {
+            VisibleText.Append(text);
+        }
+    }
+
     internal void AddHexByte(byte value)
     {
         PendingHexBytes.Add(value);
@@ -232,7 +251,7 @@ internal sealed class RtfParserContext
             var fallbackCount = UnicodeFallback;
             fallbackCount = Math.Min(fallbackCount, textValue.Length);
             textValue = textValue.Substring(startIndex: fallbackCount);
-            UnicodeFallback = 0;
+            UnicodeFallback -= fallbackCount;
         }
 
         var textBuilder = new StringBuilder(textValue.Length);

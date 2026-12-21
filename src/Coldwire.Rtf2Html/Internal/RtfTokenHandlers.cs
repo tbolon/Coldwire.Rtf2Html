@@ -8,6 +8,7 @@ internal sealed class RtfGroupStartHandler : IRtfTokenHandler
         var groupStart = (RtfGroupStartToken)token;
         context.FlushPendingHexBytes(groupStart.SourceOffset);
         context.FlushPendingUnicode(groupStart.SourceOffset);
+        context.UnicodeFallback = 0;
 
         if (context.Scopes.Count > 256)
         {
@@ -25,6 +26,7 @@ internal sealed class RtfGroupEndHandler : IRtfTokenHandler
         var groupEnd = (RtfGroupEndToken)token;
         context.FlushPendingHexBytes(groupEnd.SourceOffset);
         context.FlushPendingUnicode(groupEnd.SourceOffset);
+        context.UnicodeFallback = 0;
 
         context.PopScope();
     }
@@ -63,8 +65,68 @@ internal static class RtfControlWords
 
     public const string Unknown = "unknown";
 
+    public const string Colortbl = "colortbl";
+
+    public const string Stylesheet = "stylesheet";
+
+    public const string Info = "info";
+
+    public const string Pict = "pict";
+
+    /// <summary>Mots de contrôle qui représentent eux-mêmes un texte visible.</summary>
+    public static readonly Dictionary<string, string> TextControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [Par] = "\n",
+        ["line"] = "\n",
+        ["sect"] = "\n",
+        ["page"] = "\n",
+        ["row"] = "\n",
+        ["tab"] = "\t",
+        ["cell"] = "\t",
+        ["emdash"] = "\u2014",
+        ["endash"] = "\u2013",
+        ["emspace"] = "\u2003",
+        ["enspace"] = "\u2002",
+        ["qmspace"] = "\u2005",
+        ["bullet"] = "\u2022",
+        ["lquote"] = "\u2018",
+        ["rquote"] = "\u2019",
+        ["ldblquote"] = "\u201C",
+        ["rdblquote"] = "\u201D",
+    };
+
+    /// <summary>Destinations de métadonnées dont le contenu n'est jamais du texte visible.</summary>
+    public static readonly HashSet<string> IgnoredDestinations = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Fonttbl,
+        Colortbl,
+        Stylesheet,
+        Info,
+        Pict
+    };
+
     public static readonly HashSet<string> KnownControlWords = new(StringComparer.OrdinalIgnoreCase)
     {
+        Colortbl,
+        Stylesheet,
+        Info,
+        Pict,
+        "line",
+        "sect",
+        "page",
+        "row",
+        "tab",
+        "cell",
+        "emdash",
+        "endash",
+        "emspace",
+        "enspace",
+        "qmspace",
+        "bullet",
+        "lquote",
+        "rquote",
+        "ldblquote",
+        "rdblquote",
         Rtf,
         Ansi,
         Ansicpg,
@@ -93,11 +155,30 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
         if (!string.Equals(controlWord.Name, RtfControlWords.U, StringComparison.OrdinalIgnoreCase))
         {
             context.FlushPendingUnicode(controlWord.SourceOffset);
+
+            // Un mot de contrôle compte pour un caractère de substitution \ucN.
+            if (context.TrySkipUnicodeFallback())
+            {
+                return;
+            }
         }
 
-        if (string.Equals(controlWord.Name, RtfControlWords.Fonttbl, StringComparison.OrdinalIgnoreCase))
+        if (RtfControlWords.IgnoredDestinations.Contains(controlWord.Name))
         {
             context.Scopes.Peek().IsIgnored = true;
+        }
+
+        if (string.Equals(controlWord.Name, RtfControlWords.Pict, StringComparison.OrdinalIgnoreCase))
+        {
+            context.AddDiagnostic(
+                RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+                "Image RTF omise.", "Les données de l'image ne sont pas ajoutées au texte visible.",
+                RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
+        }
+
+        if (RtfControlWords.TextControlWords.TryGetValue(controlWord.Name, out var text))
+        {
+            context.AppendText(text);
         }
 
         if (string.Equals(controlWord.Name, RtfControlWords.Unknown, StringComparison.OrdinalIgnoreCase))
@@ -109,9 +190,19 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
                 RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
         }
 
-        if (string.Equals(controlWord.Name, RtfControlWords.Uc, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue && controlWord.Value.Value >= 0)
+        if (string.Equals(controlWord.Name, RtfControlWords.Uc, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue)
         {
-            context.SetUnicodeFallbackCount(controlWord.Value.Value);
+            if (controlWord.Value.Value is >= 0 and <= 32)
+            {
+                context.SetUnicodeFallbackCount(controlWord.Value.Value);
+            }
+            else
+            {
+                context.AddDiagnostic(
+                    RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
+                    "Nombre de caractères de substitution \\uc hors limites.", "La valeur précédente est conservée.",
+                    RtfDiagnosticConstruction.Unicode, controlWord.SourceOffset);
+            }
         }
 
         if ((string.Equals(controlWord.Name, RtfControlWords.Ansicpg, StringComparison.OrdinalIgnoreCase) || string.Equals(controlWord.Name, RtfControlWords.Cpg, StringComparison.OrdinalIgnoreCase))
@@ -159,6 +250,28 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
             context.FlushPendingHexBytes(controlSymbol.SourceOffset);
         }
 
+        // Un symbole ou une apostrophe hexadécimale compte pour un caractère de substitution \ucN.
+        if (context.TrySkipUnicodeFallback())
+        {
+            return;
+        }
+
+        var literal = controlSymbol.Symbol switch
+        {
+            '{' => "{",
+            '}' => "}",
+            '\\' => "\\",
+            '~' => "\u00A0",
+            '_' => "\u2011",
+            '-' => "\u00AD",
+            '\r' or '\n' => "\n",
+            _ => null,
+        };
+        if (literal is not null)
+        {
+            context.AppendText(literal);
+        }
+
         if (controlSymbol.Symbol == '\'' && !controlSymbol.HexValue.HasValue)
         {
             context.AddDiagnostic(
@@ -185,6 +298,14 @@ internal sealed class RtfTextHandler : IRtfTokenHandler
     {
         context.DrainStreamDiagnostics();
         var text = (RtfTextToken)token;
+
+        // Les retours à la ligne bruts mettent en forme la source RTF et ne sont pas du texte.
+        var value = text.Text.Replace("\r", string.Empty).Replace("\n", string.Empty);
+        if (value.Length == 0)
+        {
+            return;
+        }
+
         context.FlushPendingHexBytes(text.SourceOffset);
 
         if (context.IsCurrentScopeIgnored)
@@ -193,7 +314,7 @@ internal sealed class RtfTextHandler : IRtfTokenHandler
             return;
         }
 
-        context.ConsumeTextFallback(text.Text, text.SourceOffset);
+        context.ConsumeTextFallback(value, text.SourceOffset);
     }
 }
 
