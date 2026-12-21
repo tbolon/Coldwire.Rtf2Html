@@ -17,7 +17,7 @@ Tests run with Microsoft.Testing.Platform.
 
 - Keep the core independent from QuestPDF, HTML-to-PDF engines, WinForms, WPF and `System.Drawing`.
 - The library targets `net8.0` and `net472`; verify every public API on both targets.
-- Do not add NuGet publishing, release automation or generated package output.
+- Do not commit generated package output. NuGet publishing stays a manually triggered workflow: no publication on push, tag or schedule.
 - Preserve visible RTF text and make unsupported data observable through the documented contract.
 - Keep public APIs small and avoid exposing the internal RTF model.
 - Add focused tests for new behavior and use the smallest targeted command first.

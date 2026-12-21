@@ -1,0 +1,54 @@
+name: Publish package
+
+# Déclenchement manuel uniquement.
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        description: Publier sur nuget.org (sinon, construire seulement le paquet)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  pack:
+    # Windows pour exécuter aussi les tests net472.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      - run: dotnet build --configuration Release --no-restore
+      - run: dotnet test --configuration Release --no-build
+      - run: dotnet pack src/Coldwire.Rtf2Html --configuration Release --no-build --output artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: artifacts/
+          if-no-files-found: error
+
+  push:
+    needs: pack
+    if: inputs.push && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: nuget
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      # Le .snupkg voisin est envoyé avec le paquet.
+      - run: dotnet nuget push "artifacts/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
