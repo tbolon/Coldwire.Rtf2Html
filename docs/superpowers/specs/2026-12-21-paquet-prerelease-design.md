@@ -1,11 +1,12 @@
 # Conception — paquet NuGet prerelease
 
-**Statut :** proposé, non approuvé
+**Statut :** approuvé le 2026-12-21
 **Dépendances :** première version utilisable
 
 ## Intent
 
 Produire un paquet prerelease installable, sans le publier tant que le propriétaire ne l'a pas décidé.
+La publication passe par le [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) de nuget.org, sans clé d'API stockée.
 
 ## Périmètre
 
@@ -29,4 +30,19 @@ La règle est resserrée : publication uniquement par déclenchement manuel, auc
 | --- | --- |
 | Licence du dépôt | décidée le 2026-12-21 : MIT (`LICENSE`, `PackageLicenseExpression`) |
 | Nom du paquet | décidé le 2026-12-21 : `Coldwire.Rtf2Html` |
-| Clé NuGet | à créer avant publication : secret `NUGET_API_KEY` dans un environnement GitHub `nuget` avec approbation requise ; clé limitée à ce paquet |
+| Publication | décidée le 2026-12-21 : Trusted Publishing, sans secret `NUGET_API_KEY` |
+
+## Configuration avant la première publication
+
+Politique Trusted Publishing sur nuget.org :
+
+| Champ | Valeur |
+| --- | --- |
+| Repository Owner | `tbolon` |
+| Repository | `Coldwire.Rtf2Html` |
+| Workflow File | `publish.yml` |
+| Environment | `nuget` |
+
+Côté GitHub, l'environnement `nuget` porte la variable `NUGET_USER`, nom du profil nuget.org (pas l'adresse e-mail).
+Il est recommandé d'y exiger une approbation et de le limiter à la branche `main`.
+Le job de publication est le seul à recevoir la permission `id-token: write`.

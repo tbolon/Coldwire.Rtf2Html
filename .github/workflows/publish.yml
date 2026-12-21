@@ -40,6 +40,10 @@ jobs:
     if: inputs.push && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: nuget
+    permissions:
+      contents: read
+      # Jeton OIDC échangé contre une clé nuget.org temporaire (Trusted Publishing).
+      id-token: write
     steps:
       - uses: actions/setup-dotnet@v4
         with:
@@ -48,7 +52,12 @@ jobs:
         with:
           name: package
           path: artifacts
+      # La clé obtenue expire au bout d'une heure : la demander juste avant l'envoi.
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
       # Le .snupkg voisin est envoyé avec le paquet.
       - run: dotnet nuget push "artifacts/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
