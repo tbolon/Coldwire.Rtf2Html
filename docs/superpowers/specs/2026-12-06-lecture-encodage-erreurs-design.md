@@ -3,6 +3,13 @@
 **Statut :** approuvé le 2026-12-06
 **Dépendance :** POC d'extraction limitée approuvé le 2026-12-06
 
+> **Révision approuvée le 2026-12-21** par la [première version utilisable](2026-12-21-premiere-version-utilisable-design.md), qui prévaut sur ce document :
+>
+> - les pages de code Windows, asiatiques comprises, et le `\fcharset` des polices sont décodés ;
+> - sur `string` et `TextReader`, `\binN` ne consomme aucun caractère ;
+> - une valeur numérique trop grande est une anomalie locale, sauf pour `\binN` ;
+> - les exceptions globales dérivent de `RtfConversionException`, publique.
+
 ## Intent
 
 Définir une couche de lecture RTF robuste capable de conserver exactement les données textuelles récupérables lors de lectures `Stream` morcelées, tout en différenciant clairement les données localement remplacées des erreurs globales.

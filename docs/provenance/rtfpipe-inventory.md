@@ -39,14 +39,14 @@ Le sous-module `libs/RtfPipe` de `QuestPDFExtensions` pointait auparavant vers :
 
 | Chemin | Statut | Source | Révision | Licence | Titulaire | Type | Décision | Empreinte du blob |
 |---|---|---|---|---|---|---|---|---|
-| `src/Coldwire.Rtf2Html/Internal/RtfSource.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `557e426c2ac5b7fa47f3fe74c3947b077f1fe018` |
-| `src/Coldwire.Rtf2Html/Internal/RtfStreamReader.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `c48200413ec78f093b465232217300cd93ddd895` |
-| `src/Coldwire.Rtf2Html/Internal/RtfLexer.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `924e7134fc286591a039fc8ec57e78d052cf91e8` |
-| `src/Coldwire.Rtf2Html/Internal/RtfTokens.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `955b7171a1ad0c0b45e876f14dd5f49d08b87a61` |
-| `src/Coldwire.Rtf2Html/Internal/RtfParser.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `9126840a630e40e89da55b87580a704572571148` |
-| `src/Coldwire.Rtf2Html/Internal/RtfDocument.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `9d0f03659eca1579b03dbc7819b996ff1e8be391` |
-| `src/Coldwire.Rtf2Html/Internal/RtfDiagnostics.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `caf6a92ba1bcd86222e72cee43fec3f39c5c0315` |
-| `src/Coldwire.Rtf2Html/Internal/RtfExceptions.cs` | `new` | Ce dépôt | Commit actuel | À établir selon le projet | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `2b630a9900f796747652078c7b1ffa26c68f75f4` |
+| `src/Coldwire.Rtf2Html/Internal/RtfSource.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `557e426c2ac5b7fa47f3fe74c3947b077f1fe018` |
+| `src/Coldwire.Rtf2Html/Internal/RtfStreamReader.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `c48200413ec78f093b465232217300cd93ddd895` |
+| `src/Coldwire.Rtf2Html/Internal/RtfLexer.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `924e7134fc286591a039fc8ec57e78d052cf91e8` |
+| `src/Coldwire.Rtf2Html/Internal/RtfTokens.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `955b7171a1ad0c0b45e876f14dd5f49d08b87a61` |
+| `src/Coldwire.Rtf2Html/Internal/RtfParser.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `9126840a630e40e89da55b87580a704572571148` |
+| `src/Coldwire.Rtf2Html/Internal/RtfDocument.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `9d0f03659eca1579b03dbc7819b996ff1e8be391` |
+| `src/Coldwire.Rtf2Html/Internal/RtfDiagnostics.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `caf6a92ba1bcd86222e72cee43fec3f39c5c0315` |
+| `src/Coldwire.Rtf2Html/Internal/RtfExceptions.cs` | `new` | Ce dépôt | Commit actuel | MIT (dépôt) | Thomas Bolon | Réécriture | Exclure de toute attribution RtfPipe jusqu'à comparaison | `2b630a9900f796747652078c7b1ffa26c68f75f4` |
 
 Ces statuts ne constituent pas une preuve qu'aucun concept n'est inspiré de RtfPipe. Ils indiquent seulement qu'aucun copier-coller ou correspondance historique vérifiable n'a encore été établi.
 

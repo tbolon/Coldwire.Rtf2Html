@@ -20,5 +20,11 @@ internal sealed class RtfScopeFrame
 
     internal int UnicodeFallbackCount { get; set; }
 
+    /// <summary>Police courante ; null désigne la police par défaut du document.</summary>
+    internal int? Font { get; set; }
+
+    /// <summary>Indique que la portée appartient à la table des polices.</summary>
+    internal bool IsFontTable { get; set; }
+
     internal HtmlTextCharacteristics Characteristics { get; set; }
 }

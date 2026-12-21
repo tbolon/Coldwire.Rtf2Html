@@ -17,8 +17,9 @@ Transformer une entrée RTF en fragment HTML avec priorité à la conservation d
 
 - Le mode best-effort est le mode par défaut.
 - Une construction locale inconnue ou non supportée peut être remplacée ou omise si un diagnostic l'indique.
-- Un mode strict opt-in permet de rendre certains diagnostics fatals.
+- Un mode strict opt-in permettra de rendre certains diagnostics fatals ; il n'est pas public dans la première version.
 - Une erreur globale d'entrée, d'E/S ou de limite lève une exception typée.
+- Une mise en page sans effet sur le texte est ignorée sans diagnostic.
 - TODO : définir les catégories de diagnostic rendues fatales en mode strict.
 - TODO : définir si une exception stricte transporte un résultat partiel.
 
@@ -28,7 +29,9 @@ Le convertisseur préserve le texte visible récupérable, y compris les caract�
 
 Une construction inconnue ne doit pas supprimer silencieusement le texte qui suit.
 
-Chaque destination ignorée, image omise ou objet non rendu produit un diagnostic.
+Chaque image omise, objet non rendu ou construction non prise en charge produit un diagnostic.
+
+Les jeux de caractères des polices et les pages de code Windows courantes sont décodés.
 
 Exception : les tables de métadonnées `\fonttbl`, `\colortbl`, `\stylesheet` et `\info` ne portent aucun texte visible et sont ignorées sans diagnostic, contenu compris.
 
@@ -76,7 +79,9 @@ TODO : définir les codes publics, les niveaux de sévérité et l'unité des of
 
 ## Entrées et limites
 
-L'entrée `Stream` est l'entrée complète lorsque le document contient des données binaires ou des changements de code page.
+La première version expose une entrée `string`.
+
+L'entrée `Stream`, interne pour l'instant, est l'entrée complète lorsque le document contient des données binaires.
 
 Une surcharge `TextReader` pourra être proposée avec ses limites documentées.
 
@@ -88,7 +93,9 @@ TODO : définir les limites de taille, profondeur et complexité, ainsi que le c
 
 ## API publique
 
-L'API devra permettre des handlers effectuant des opérations d'E/S et un résultat contenant au minimum le fragment HTML, les diagnostics et un comptage des données non rendues ou remplacées.
+La première version publie `RtfConverter.ToHtml`, dont le résultat contient le fragment HTML et les diagnostics.
+
+Les handlers d'E/S sont reportés.
 
 TODO : stabiliser les noms, signatures, exceptions et types de données publics.
 

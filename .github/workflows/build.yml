@@ -9,7 +9,16 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # .NET Framework ne s'exécute que sous Windows.
+          - os: ubuntu-latest
+            test-args: --framework net8.0
+          - os: windows-latest
+            test-args: ''
+    runs-on: ${{ matrix.os }}
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -20,4 +29,4 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore
       - run: dotnet build --configuration Release --no-restore
-      - run: dotnet test --configuration Release --no-build
+      - run: dotnet test --configuration Release --no-build ${{ matrix.test-args }}

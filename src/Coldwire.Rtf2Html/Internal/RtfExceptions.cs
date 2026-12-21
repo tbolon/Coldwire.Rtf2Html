@@ -12,7 +12,7 @@ namespace Coldwire.Rtf2Html.Internal;
 /// </remarks>
 /// <param name="message">Description concise de l'erreur globale.</param>
 /// <param name="innerException">Erreur d'origine, le cas échéant.</param>
-internal class RtfParseException(string message, Exception? innerException = null) : Exception(message, innerException)
+internal class RtfParseException(string message, Exception? innerException = null) : RtfConversionException(message, innerException)
 {
 }
 

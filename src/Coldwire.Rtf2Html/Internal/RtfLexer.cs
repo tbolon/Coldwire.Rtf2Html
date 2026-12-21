@@ -10,7 +10,7 @@ namespace Coldwire.Rtf2Html.Internal;
 /// Les lettres constituent un mot de contrôle.
 /// Les backslashes suivis d'un autre caractère constituent un symbole.
 /// Les accolades délimitent les groupes.
-/// <c>\binN</c> exige une consommation exacte d'un payload.
+/// <c>\binN</c> exige une consommation exacte d'un payload, pour un flux seulement.
 /// Le lexer conserve les offsets pour permettre aux étapes suivantes d'associer un diagnostic à l'emplacement source.
 /// </remarks>
 internal sealed class RtfLexer
@@ -86,7 +86,7 @@ internal sealed class RtfLexer
     /// <remarks>
     /// Cette séparation est nécessaire parce qu'un mot de contrôle peut avoir une valeur numérique facultative.
     /// Un symbole tel que <c>\'</c> porte une donnée de deux caractères.
-    /// <c>\binN</c> appelle immédiatement la lecture brute.
+    /// <c>\binN</c> appelle immédiatement la lecture brute lorsque la source est un flux.
     /// La payload n'est ainsi jamais découpée en jetons textuels.
     /// </remarks>
     private IEnumerable<RtfToken> ReadControl()
@@ -124,6 +124,7 @@ internal sealed class RtfLexer
             }
 
             var digits = new StringBuilder();
+            var oversized = false;
             while (true)
             {
                 nextCharacter = PeekCharacter();
@@ -137,11 +138,18 @@ internal sealed class RtfLexer
 
             if (digits.Length > 0)
             {
-                if (!int.TryParse(digits.ToString(), out var parsed))
+                if (int.TryParse(digits.ToString(), out var parsed))
+                {
+                    value = negative ? -parsed : parsed;
+                }
+                else if (string.Equals(name.ToString(), "bin", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new RtfLimitException("Valeur numérique RTF trop grande.");
                 }
-                value = negative ? -parsed : parsed;
+                else
+                {
+                    oversized = true;
+                }
             }
 
             nextCharacter = PeekCharacter();
@@ -150,7 +158,7 @@ internal sealed class RtfLexer
                 ReadCharacter();
             }
 
-            var control = new RtfControlWordToken(name.ToString(), value, offset);
+            var control = new RtfControlWordToken(name.ToString(), value, offset, oversized);
             yield return control;
 
             if (string.Equals(control.Name, "bin", StringComparison.OrdinalIgnoreCase) && control.Value.HasValue && control.Value.Value >= 0)
@@ -160,8 +168,10 @@ internal sealed class RtfLexer
                     throw new RtfLimitException("La taille maximale temporaire de 16 Mo a été dépassée.");
                 }
 
-                var data = ReadBinary(control.Value.Value);
-                yield return new RtfBinaryToken(data, control.SourceOffset);
+                if (_reader is RtfStreamReader binaryReader)
+                {
+                    yield return new RtfBinaryToken(binaryReader.ReadBinaryBytes(control.Value.Value), control.SourceOffset);
+                }
             }
         }
         else
@@ -209,42 +219,6 @@ internal sealed class RtfLexer
         }
 
         yield return new RtfTextToken(text.ToString(), offset);
-    }
-
-    /// <summary>
-    /// Lit un payload binaire après un contrôle <c>\binN</c>.
-    /// </summary>
-    /// <remarks>
-    /// Pour un <see cref="RtfStreamReader"/>, les octets sont lus directement depuis le buffer brut.
-    /// Pour un lecteur texte, ils ne peuvent pas être reconstruits de manière fiable.
-    /// Ils sont remplacés par une séquence vide observable par le parser.
-    /// </remarks>
-    private byte[] ReadBinary(int count)
-    {
-        if (_reader is RtfStreamReader streamReader)
-        {
-            return streamReader.ReadBinaryBytes(count);
-        }
-
-        var read = 0;
-
-        while (read < count)
-        {
-            var character = ReadCharacter();
-            if (character < 0)
-            {
-                break;
-            }
-
-            read++;
-        }
-
-        if (read < count)
-        {
-            throw new RtfParseException("Payload RTF binaire tronqué.");
-        }
-
-        return [];
     }
 
     private int PeekCharacter()

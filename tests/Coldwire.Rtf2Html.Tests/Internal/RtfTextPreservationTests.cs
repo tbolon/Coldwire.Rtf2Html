@@ -84,7 +84,7 @@ public sealed class RtfTextPreservationTests
     [InlineData(@"{\rtf1{\info{\title Titre}{\creatim\yr2026\mo12}}Texte}")]
     public void MetadataTablesAreIgnoredWithoutDiagnosticEvenInStrictMode(string rtf)
     {
-        var strictCodes = new HashSet<RtfDiagnosticCode>(Enum.GetValues<RtfDiagnosticCode>());
+        var strictCodes = new HashSet<RtfDiagnosticCode>((RtfDiagnosticCode[])Enum.GetValues(typeof(RtfDiagnosticCode)));
 
         var document = RtfParser.Parse(new RtfSource(rtf), strictCodes);
 
@@ -94,7 +94,7 @@ public sealed class RtfTextPreservationTests
 
     [Theory]
     [InlineData(@"{\rtf1{\colortbl;}\red255 Texte}", 1)]
-    [InlineData(@"{\rtf1{\*\generator\red255 x;}Texte}", 2)]
+    [InlineData(@"{\rtf1{\*\autre\red255 x;}Texte}", 2)]
     public void UnsupportedControlWordsOutsideMetadataTablesStayDiagnosed(string rtf, int expectedCount)
     {
         var document = Parse(rtf);

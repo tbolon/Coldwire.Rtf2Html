@@ -1,22 +1,6 @@
 namespace Coldwire.Rtf2Html.Internal;
 
 /// <summary>
-/// Fragment HTML produit et diagnostics de toute la conversion.
-/// </summary>
-internal sealed class RtfConversionResult
-{
-    internal RtfConversionResult(string html, IReadOnlyList<RtfDiagnostic> diagnostics)
-    {
-        Html = html;
-        Diagnostics = diagnostics;
-    }
-
-    internal string Html { get; }
-
-    internal IReadOnlyList<RtfDiagnostic> Diagnostics { get; }
-}
-
-/// <summary>
 /// Façade interne RTF vers fragment HTML. Les sources fournies restent ouvertes.
 /// </summary>
 internal static class RtfHtmlConverter
@@ -41,6 +25,6 @@ internal static class RtfHtmlConverter
             RtfDiagnosticConstruction.Text,
             diagnostic.SourceOffset)));
 
-        return new RtfConversionResult(rendered.Html, diagnostics.ToArray());
+        return new RtfConversionResult(rendered.Html, Array.AsReadOnly(diagnostics.ToArray()));
     }
 }

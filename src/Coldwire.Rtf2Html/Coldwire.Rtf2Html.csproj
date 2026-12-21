@@ -3,6 +3,8 @@
     <TargetFrameworks>net8.0;net472</TargetFrameworks>
     <Description>Converts RTF content into an HTML fragment.</Description>
     <Authors>Thomas Bolon</Authors>
+    <Copyright>Copyright (c) 2026 Thomas Bolon</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageId>Coldwire.Rtf2Html</PackageId>
     <PackageProjectUrl>https://github.com/tbolon/Coldwire.Rtf2Html</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -12,6 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE-RtfPipe.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" PrivateAssets="all" />

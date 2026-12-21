@@ -17,7 +17,7 @@ public sealed class RtfLexerTests
         Assert.Equal("rtf", Assert.IsType<RtfControlWordToken>(tokens[1]).Name);
         Assert.Equal(1, Assert.IsType<RtfControlWordToken>(tokens[1]).Value);
         Assert.Contains(tokens, token => token is RtfTextToken textToken && textToken.Text == "Bonjour");
-        Assert.Equal(RtfTokenKind.GroupEnd, tokens[^1].Kind);
+        Assert.Equal(RtfTokenKind.GroupEnd, tokens[tokens.Length - 1].Kind);
     }
 
     [Fact]
@@ -74,13 +74,15 @@ public sealed class RtfLexerTests
     }
 
     [Fact]
-    public void RtfLexer_TruncatedTextReaderBinaryThrowsRtfParseException()
+    public void RtfLexer_TextReaderBinaryKeepsFollowingText()
     {
         using var reader = new StringReader(@"{\rtf1\ansi\bin8 abc}");
         var lexer = new RtfLexer(new RtfSource(reader));
 
-        Assert.Throws<RtfParseException>(
-            () => lexer.ReadAll().ToArray());
+        var tokens = lexer.ReadAll().ToArray();
+
+        Assert.Empty(tokens.OfType<RtfBinaryToken>());
+        Assert.Contains(tokens.OfType<RtfTextToken>(), token => token.Text == "abc");
     }
 
     [Fact]
@@ -116,9 +118,9 @@ public sealed class RtfLexerTests
     }
 
     [Fact]
-    public void RtfLexer_NumericOverflowUsesTypedLimitException()
+    public void RtfLexer_BinaryLengthOverflowUsesTypedLimitException()
     {
-        var source = new RtfSource(@"{\rtf1\ansi\u999999999999999999}");
+        var source = new RtfSource(@"{\rtf1\ansi\bin999999999999999999}");
         var lexer = new RtfLexer(source);
 
         Assert.Throws<RtfLimitException>(

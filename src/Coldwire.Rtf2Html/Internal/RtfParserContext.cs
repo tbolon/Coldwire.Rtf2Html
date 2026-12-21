@@ -46,6 +46,16 @@ internal sealed class RtfParserContext
 
     internal List<byte> PendingHexBytes { get; } = [];
 
+    internal Dictionary<int, RtfFont> Fonts { get; } = [];
+
+    internal int DefaultFont { get; set; }
+
+    /// <summary>Police en cours de déclaration dans la table des polices.</summary>
+    internal int? DeclaredFont { get; set; }
+
+    internal bool HasDanglingLeadByte =>
+        PendingHexBytes.Count > 0 && RtfEncoding.EndsWithLeadByte(ResolveHexCodePage(out _), PendingHexBytes);
+
     internal RtfDocument Document
     {
         get
@@ -79,14 +89,18 @@ internal sealed class RtfParserContext
             return;
         }
 
-        string decoded;
-        try
+        var codePage = ResolveHexCodePage(out var unsupportedFont);
+        if (unsupportedFont && PendingHexBytes.Any(value => value >= 0x80))
         {
-            decoded = TextEncoding.GetString([.. PendingHexBytes]);
+            AddDiagnostic(
+                RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnknownCodePage,
+                "Jeu de caractères de police non décodé.", "La page de code du document est utilisée.",
+                RtfDiagnosticConstruction.CodePage, sourceOffset);
         }
-        catch (DecoderFallbackException)
+
+        var decoded = RtfEncoding.DecodeWithReplacement(codePage, [.. PendingHexBytes]);
+        if (decoded.IndexOf('\uFFFD') >= 0)
         {
-            decoded = "\uFFFD";
             AddDiagnostic(
                 RtfDiagnosticSeverity.Error, RtfDiagnosticCode.TextDegradation,
                 "Séquence hexadécimale invalide ou incomplète.", "La séquence est remplacée par U+FFFD.",
@@ -153,26 +167,46 @@ internal sealed class RtfParserContext
         PendingHexBytes.Add(value);
     }
 
-    internal Encoding? TryGetEncoding(int codePage)
+    /// <summary>Page de code des apostrophes hexadécimales selon la police courante.</summary>
+    private int ResolveHexCodePage(out bool unsupportedFont)
     {
-        if (codePage == 1252)
+        unsupportedFont = false;
+        var documentCodePage = TextEncoding.CodePage;
+        if (!Fonts.TryGetValue(Scopes.Peek().Font ?? DefaultFont, out var font))
         {
-            return RtfEncoding.Windows1252;
+            return documentCodePage;
         }
 
-        if (codePage == 65001)
+        int? codePage = font.CodePage;
+        if (codePage is null)
         {
-            return RtfEncoding.StrictUtf8;
+            switch (font.Charset)
+            {
+                case null:
+                case 1:
+                    return documentCodePage;
+                case 0:
+                    return documentCodePage == 65001 ? documentCodePage : 1252;
+                default:
+                    codePage = RtfFont.CodePageOfCharset(font.Charset.Value);
+                    break;
+            }
         }
 
-        return null;
+        if (codePage is int value && RtfEncoding.TryGetStrict(value) is not null)
+        {
+            return value;
+        }
+
+        unsupportedFont = true;
+        return documentCodePage;
     }
 
     internal void ChangeEncoding(int codePage, int sourceOffset)
     {
         FlushPendingHexBytes(sourceOffset);
 
-        var encoding = TryGetEncoding(codePage);
+        var encoding = RtfEncoding.TryGetStrict(codePage);
         if (encoding is null)
         {
             AddDiagnostic(RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnknownCodePage,
@@ -388,6 +422,8 @@ internal sealed class RtfParserContext
             IsIgnored = parent.IsIgnored,
             IsMetadata = parent.IsMetadata,
             Characteristics = parent.Characteristics,
+            Font = parent.Font,
+            IsFontTable = parent.IsFontTable,
         };
         Scopes.Push(frame);
     }

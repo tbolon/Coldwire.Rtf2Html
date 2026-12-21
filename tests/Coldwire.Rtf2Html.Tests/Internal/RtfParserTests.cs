@@ -241,8 +241,8 @@ public sealed class RtfParserTests
     {
         var document = RtfParser.Parse(new RtfSource(@"{\rtf1\ansi\uc1\u55296?\u55297?}"));
 
-        Assert.False(document.VisibleText.Contains('\uD800'));
-        Assert.False(document.VisibleText.Contains('\uDC00'));
+        Assert.DoesNotContain("\uD800", document.VisibleText, StringComparison.Ordinal);
+        Assert.DoesNotContain("\uDC00", document.VisibleText, StringComparison.Ordinal);
         var degradation = document.Diagnostics.Where(d => d.Code == RtfDiagnosticCode.TextDegradation); Assert.Equal(2, degradation.Count());
     }
 
@@ -305,7 +305,7 @@ public sealed class RtfParserTests
 
         var document = RtfParser.Parse(new RtfSource(stream));
 
-        Assert.True(document.VisibleText.Contains('\uFFFD'));
+        Assert.Contains("\uFFFD", document.VisibleText, StringComparison.Ordinal);
         Assert.Contains(document.Diagnostics, d => d.Code == RtfDiagnosticCode.TextDegradation && d.Construction == RtfDiagnosticConstruction.Stream);
     }
 

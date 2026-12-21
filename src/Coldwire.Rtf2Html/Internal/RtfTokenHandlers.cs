@@ -63,7 +63,9 @@ internal static class RtfControlWords
 
     public const string Plain = "plain";
 
-    public const string Unknown = "unknown";
+    public const string Fcharset = "fcharset";
+
+    public const string Generator = "generator";
 
     public const string Colortbl = "colortbl";
 
@@ -76,9 +78,9 @@ internal static class RtfControlWords
     /// <summary>Mots de contrôle qui représentent eux-mêmes un texte visible.</summary>
     public static readonly Dictionary<string, string> TextControlWords = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["row"] = "\n",
         ["tab"] = "\t",
         ["cell"] = "\t",
+        ["nestcell"] = "\t",
         ["emdash"] = "\u2014",
         ["endash"] = "\u2013",
         ["emspace"] = "\u2003",
@@ -92,6 +94,36 @@ internal static class RtfControlWords
     };
 
     public const string Line = "line";
+
+    /// <summary>Mots de contrôle affichés comme un saut de ligne.</summary>
+    public static readonly HashSet<string> LineBreakControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Line,
+        "row",
+        "nestrow",
+        "column",
+        "softline"
+    };
+
+    /// <summary>Pages de code désignées par un mot de contrôle sans valeur.</summary>
+    public static readonly Dictionary<string, int> CharacterSetControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["pc"] = 437,
+        ["pca"] = 850,
+        ["mac"] = 10000,
+    };
+
+    /// <summary>Mise en page sans effet sur le texte, ignorée sans diagnostic.</summary>
+    public static readonly HashSet<string> SilentControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "viewkind", "viewscale", "nouicompat", "deflang", "deflangfe", "deftab",
+        "lang", "langfe", "langnp", "langfenp", "noproof",
+        "fs", "kerning", "expnd", "expndtw",
+        "sa", "sb", "sl", "slmult", "widctlpar", "nowidctlpar", "wrapdefault",
+        "ltrpar", "ltrch", "ql",
+        "paperw", "paperh", "margl", "margr", "margt", "margb",
+        Generator
+    };
 
     /// <summary>Mots de contrôle qui terminent le paragraphe courant.</summary>
     public static readonly HashSet<string> ParagraphEndControlWords = new(StringComparer.OrdinalIgnoreCase)
@@ -121,9 +153,17 @@ internal static class RtfControlWords
         "ul",
         "ulnone",
         Line,
+        "row",
+        "nestrow",
+        "column",
+        "softline",
+        "nestcell",
+        "pc",
+        "pca",
+        "mac",
+        Fcharset,
         "sect",
         "page",
-        "row",
         "tab",
         "cell",
         "emdash",
@@ -148,8 +188,7 @@ internal static class RtfControlWords
         Deff,
         Par,
         Pard,
-        Plain,
-        Unknown
+        Plain
     };
 }
 
@@ -172,10 +211,29 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
             context.FlushPendingUnicode(controlWord.SourceOffset);
         }
 
+        if (controlWord.HasOversizedValue)
+        {
+            context.AddDiagnostic(
+                RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+                $"Valeur numérique RTF trop grande : {controlWord.Name}", "Le control word est ignoré.",
+                RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
+            return;
+        }
+
+        if (ApplyFont(context, controlWord))
+        {
+            return;
+        }
+
         if (RtfControlWords.MetadataTables.Contains(controlWord.Name))
         {
             context.Scopes.Peek().IsIgnored = true;
             context.Scopes.Peek().IsMetadata = true;
+        }
+
+        if (string.Equals(controlWord.Name, RtfControlWords.Fonttbl, StringComparison.OrdinalIgnoreCase))
+        {
+            context.Scopes.Peek().IsFontTable = true;
         }
 
         if (string.Equals(controlWord.Name, RtfControlWords.Pict, StringComparison.OrdinalIgnoreCase))
@@ -187,28 +245,30 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
                 RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
         }
 
+        // Le générateur n'est silencieux que dans sa destination ignorée.
+        if (context.IsCurrentScopeIgnored && string.Equals(controlWord.Name, RtfControlWords.Generator, StringComparison.OrdinalIgnoreCase))
+        {
+            context.Scopes.Peek().IsMetadata = true;
+        }
+
         ApplyCharacterStyle(context, controlWord);
+
+        if (RtfControlWords.CharacterSetControlWords.TryGetValue(controlWord.Name, out var codePage))
+        {
+            context.ChangeEncoding(codePage, controlWord.SourceOffset);
+        }
 
         if (RtfControlWords.ParagraphEndControlWords.Contains(controlWord.Name))
         {
             context.EndParagraph();
         }
-        else if (string.Equals(controlWord.Name, RtfControlWords.Line, StringComparison.OrdinalIgnoreCase))
+        else if (RtfControlWords.LineBreakControlWords.Contains(controlWord.Name))
         {
             context.AppendLineBreak();
         }
         else if (RtfControlWords.TextControlWords.TryGetValue(controlWord.Name, out var text))
         {
             context.AppendText(text);
-        }
-
-        if (string.Equals(controlWord.Name, RtfControlWords.Unknown, StringComparison.OrdinalIgnoreCase))
-        {
-            context.Scopes.Peek().IsIgnored = true;
-            context.AddDiagnostic(
-                RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
-                "Constructeur RTF ignoré.", "Le groupe associé est ignoré.",
-                RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
         }
 
         if (string.Equals(controlWord.Name, RtfControlWords.Uc, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue)
@@ -232,6 +292,16 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
             context.ChangeEncoding(controlWord.Value.Value, controlWord.SourceOffset);
         }
 
+        // Un texte déjà décodé n'a plus les octets du payload : la suite reste du RTF ordinaire.
+        if (string.Equals(controlWord.Name, RtfControlWords.Bin, StringComparison.OrdinalIgnoreCase) && controlWord.Value >= 0
+            && context.Source.Reader is not RtfStreamReader)
+        {
+            context.AddDiagnostic(
+                RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
+                "Payload RTF binaire impossible à lire depuis du texte.", "Le control word est ignoré.",
+                RtfDiagnosticConstruction.Binary, controlWord.SourceOffset);
+        }
+
         if (string.Equals(controlWord.Name, RtfControlWords.Bin, StringComparison.OrdinalIgnoreCase) && controlWord.Value.HasValue && controlWord.Value.Value < 0)
         {
             context.AddDiagnostic(
@@ -247,13 +317,56 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
 
         if (!string.Equals(controlWord.Name, RtfControlWords.Bin, StringComparison.OrdinalIgnoreCase) || !controlWord.Value.HasValue)
         {
-            if (!context.Scopes.Peek().IsMetadata && !RtfControlWords.KnownControlWords.Contains(controlWord.Name))
+            if (!context.Scopes.Peek().IsMetadata && !RtfControlWords.KnownControlWords.Contains(controlWord.Name)
+                && !RtfControlWords.SilentControlWords.Contains(controlWord.Name))
             {
                 context.AddDiagnostic(
                     RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
                     $"Control word RTF non pris en charge : {controlWord.Name}", "Le control word est ignoré.",
                     RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
             }
+        }
+    }
+
+    /// <summary>Suit les polices ; retourne true lorsque le mot de contrôle est entièrement traité.</summary>
+    private static bool ApplyFont(RtfParserContext context, RtfControlWordToken controlWord)
+    {
+        var scope = context.Scopes.Peek();
+        var name = controlWord.Name.ToLowerInvariant();
+        if (controlWord.Value is not int value)
+        {
+            return false;
+        }
+
+        switch (name)
+        {
+            case RtfControlWords.Deff:
+                context.DefaultFont = value;
+                return true;
+            case RtfControlWords.F when !scope.IsFontTable:
+                scope.Font = value;
+                return true;
+            case RtfControlWords.F:
+                context.DeclaredFont = value;
+                context.Fonts[value] = new RtfFont();
+                return true;
+            case RtfControlWords.Fcharset when scope.IsFontTable:
+            case RtfControlWords.Cpg when scope.IsFontTable:
+                if (context.DeclaredFont is int font)
+                {
+                    if (name == RtfControlWords.Cpg)
+                    {
+                        context.Fonts[font].CodePage = value;
+                    }
+                    else
+                    {
+                        context.Fonts[font].Charset = value;
+                    }
+                }
+
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -277,6 +390,7 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
                 break;
             case RtfControlWords.Plain:
                 context.Scopes.Peek().Characteristics = HtmlTextCharacteristics.None;
+                context.Scopes.Peek().Font = null;
                 break;
         }
     }
@@ -288,6 +402,13 @@ internal sealed class RtfControlSymbolHandler : IRtfTokenHandler
     {
         context.DrainStreamDiagnostics();
         var controlSymbol = (RtfControlSymbolToken)token;
+        // Le second octet d'un caractère asiatique peut être écrit comme un symbole échappé.
+        if (controlSymbol.Symbol is '{' or '}' or '\\' && context.HasDanglingLeadByte)
+        {
+            context.AddHexByte((byte)controlSymbol.Symbol);
+            return;
+        }
+
         if (controlSymbol.Symbol != '\'')
         {
             context.FlushPendingHexBytes(controlSymbol.SourceOffset);
@@ -353,6 +474,17 @@ internal sealed class RtfTextHandler : IRtfTokenHandler
         if (value.Length == 0)
         {
             return;
+        }
+
+        // Il peut aussi être écrit comme une lettre ASCII ordinaire.
+        if (value[0] is >= (char)0x40 and <= (char)0x7E && context.HasDanglingLeadByte)
+        {
+            context.AddHexByte((byte)value[0]);
+            value = value.Substring(1);
+            if (value.Length == 0)
+            {
+                return;
+            }
         }
 
         context.FlushPendingHexBytes(text.SourceOffset);

@@ -17,7 +17,7 @@ public sealed class IHtmlFragmentWriterContractTests
         }
 
         Assert.DoesNotContain(typeof(IHtmlFragmentWriter).GetMethods(),
-            method => method.Name.Contains("WriteRaw", StringComparison.OrdinalIgnoreCase));
+            method => method.Name.IndexOf("WriteRaw", StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
     [Fact]
