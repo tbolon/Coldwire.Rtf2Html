@@ -143,8 +143,44 @@ internal static class RtfControlWords
         Fonttbl,
         Colortbl,
         Stylesheet,
-        Info
+        Info,
+        "listtable",
+        "listoverridetable",
+        "mmathPr"
     };
+
+    /// <summary>Descripteur de puce native : un seul diagnostic, son contenu est redondant avec <c>\pntext</c>.</summary>
+    public const string Pn = "pn";
+
+    /// <summary>
+    /// Mise en forme ou structure non rendue dont le texte visible est conservé : diagnostic informatif.
+    /// Un contrôle à valeur 0 est une remise à l'état par défaut et reste silencieux.
+    /// </summary>
+    public static readonly HashSet<string> IgnoredFormattingControlWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Caractères
+        "cf", "cb", "cbpat", "highlight", "strike", "striked1", "super", "sub", "nosupersub", "up", "dn",
+        "caps", "scaps", "outl", "shad", "embo", "impr", "cs", "cchs", "charscalex", "rtlch", "fbidis", "rtlpar", "rtldoc",
+        "ulw", "uld", "uldb", "ulth", "ulc",
+        // Paragraphes
+        "qc", "qj", "qr", "qd", "li", "fi", "ri", "lin", "rin", "tx", "tqr", "tqc", "tqdec", "tldot", "tlhyph", "tlul",
+        "keep", "keepn", "pagebb", "outlinelevel", "shading", "s", "ls", "ilvl", "box", "brsp",
+        // Listes natives
+        "pntext", "listtext",
+        // Tableaux
+        "intbl", "itap", "trowd", "trleft", "trgaph", "trrh", "trqc", "trql", "trqr", "trautofit", "trhdr", "trkeep",
+        "cellx", "clvertalc", "clvertalt", "clvertalb", "clmgf", "clmrg", "clvmgf", "clvmrg", "cltxlrtb", "clcbpat", "clshdng",
+        "irow", "irowband", "lastrow", "nonesttables",
+        // Champs (liens) : seul le résultat est visible
+        "field", "fldinst", "fldrslt", "fldlock", "fldedit",
+        Pn
+    };
+
+    private static readonly string[] IgnoredFormattingPrefixes = ["brdr", "clbrdr", "trbrdr", "trpad", "trsp"];
+
+    public static bool IsIgnoredFormatting(string name) =>
+        IgnoredFormattingControlWords.Contains(name)
+        || IgnoredFormattingPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     public static readonly HashSet<string> KnownControlWords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -247,6 +283,9 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
         if (string.Equals(controlWord.Name, RtfControlWords.Pict, StringComparison.OrdinalIgnoreCase))
         {
             context.Scopes.Peek().IsIgnored = true;
+
+            // Les propriétés de l'image sont couvertes par le diagnostic de l'image.
+            context.Scopes.Peek().IsMetadata = true;
             context.AddDiagnostic(
                 RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
                 "Image RTF omise.", "Les données de l'image ne sont pas ajoutées au texte visible.",
@@ -328,6 +367,24 @@ internal sealed class RtfControlWordHandler : IRtfTokenHandler
             if (!context.Scopes.Peek().IsMetadata && !RtfControlWords.KnownControlWords.Contains(controlWord.Name)
                 && !RtfControlWords.SilentControlWords.Contains(controlWord.Name))
             {
+                if (RtfControlWords.IsIgnoredFormatting(controlWord.Name))
+                {
+                    if (controlWord.Value != 0)
+                    {
+                        context.AddDiagnostic(
+                            RtfDiagnosticSeverity.Info, RtfDiagnosticCode.IgnoredFormatting,
+                            $"Mise en forme RTF ignorée : {controlWord.Name}", "Le texte est conservé.",
+                            RtfDiagnosticConstruction.ControlWord, controlWord.SourceOffset);
+                    }
+
+                    if (string.Equals(controlWord.Name, RtfControlWords.Pn, StringComparison.OrdinalIgnoreCase))
+                    {
+                        context.Scopes.Peek().IsMetadata = true;
+                    }
+
+                    return;
+                }
+
                 context.AddDiagnostic(
                     RtfDiagnosticSeverity.Warning, RtfDiagnosticCode.UnsupportedConstruction,
                     $"Control word RTF non pris en charge : {controlWord.Name}", "Le control word est ignoré.",

@@ -12,6 +12,10 @@
     <RootNamespace>RichTextBoxCorpus</RootNamespace>
     <PublishedPackageVersion>0.1.0-preview.1</PublishedPackageVersion>
   </PropertyGroup>
+  <!-- Occurrences et la sévérité Info n'existent pas dans 0.1.0-preview.1. -->
+  <PropertyGroup Condition="'$(UsePublishedPackage)' != 'true'">
+    <DefineConstants>$(DefineConstants);HAS_OCCURRENCES</DefineConstants>
+  </PropertyGroup>
   <ItemGroup Condition="'$(UsePublishedPackage)' != 'true'">
     <ProjectReference Include="..\..\src\Coldwire.Rtf2Html\Coldwire.Rtf2Html.csproj" />
   </ItemGroup>

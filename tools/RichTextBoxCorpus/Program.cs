@@ -37,7 +37,10 @@ internal static class Program
         var histogram = new Dictionary<string, int>();
         var casesWithDiagnostics = new HashSet<string>();
         var total = 0;
-        var diagnosticsTotal = 0;
+        var diagnosticsTotal = 0;     // occurrences, regroupements dépliés : comparable avant/après
+        var listedTotal = 0;          // diagnostics réellement listés
+        var casesWithSignal = new HashSet<string>(); // au moins un Warning ou Error
+        var severityCounts = new SortedDictionary<string, int>();
         foreach (var testCase in Cases.All())
         {
             if (filter != null && !testCase.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
@@ -74,7 +77,8 @@ internal static class Program
             var loose = Squash(actual) == Squash(expected);
             var status = strict ? "OK" : loose ? "BLANCS" : "PERTE/ALTERATION";
             if (!loose) failures++;
-            diagnosticsTotal += result.Diagnostics.Count;
+            diagnosticsTotal += result.Diagnostics.Sum(Occurrences);
+            listedTotal += result.Diagnostics.Count;
 
             Console.WriteLine($"{status,-17} {testCase.Name,-28} rtf={rtf.Length,7} html={result.Html.Length,7} diag={result.Diagnostics.Count,2} {sw.Elapsed.TotalMilliseconds,8:F2} ms");
             if (!strict && !testCase.Name.StartsWith("long", StringComparison.Ordinal))
@@ -86,13 +90,16 @@ internal static class Program
             // Diagnostics regroupés par message : le bruit se lit d'un coup d'œil.
             foreach (var d in result.Diagnostics)
             {
-                histogram[d.Message] = histogram.GetValueOrDefault(d.Message) + 1;
+                histogram[d.Message] = histogram.GetValueOrDefault(d.Message) + Occurrences(d);
                 casesWithDiagnostics.Add(testCase.Name);
+                var severity = d.Severity.ToString();
+                severityCounts[severity] = severityCounts.GetValueOrDefault(severity) + Occurrences(d);
+                if (severity is "Warning" or "Error") casesWithSignal.Add(testCase.Name);
             }
 
             foreach (var group in result.Diagnostics.GroupBy(d => $"{d.Severity}/{d.Code}/{d.Construction} {d.Message}"))
             {
-                Console.WriteLine($"    diag x{group.Count()} {group.Key}");
+                Console.WriteLine($"    diag x{group.Sum(Occurrences)} {group.Key}");
             }
 
             if (outDir != null)
@@ -104,6 +111,8 @@ internal static class Program
         }
 
         Console.WriteLine($"\nDocuments avec au moins un diagnostic : {casesWithDiagnostics.Count} sur {total}");
+        Console.WriteLine($"Documents avec au moins un Warning ou Error : {casesWithSignal.Count} sur {total}");
+        Console.WriteLine($"Diagnostics listés : {listedTotal} ; occurrences : {diagnosticsTotal} ; par sévérité : {string.Join(", ", severityCounts.Select(pair => $"{pair.Key}={pair.Value}"))}");
         foreach (var (message, count) in histogram.OrderByDescending(pair => pair.Value).Take(15))
         {
             Console.WriteLine($"  {count,6}  {message}");
@@ -134,6 +143,14 @@ internal static class Program
             .Replace('\u00A0', ' ');
 
     /// <summary>Tabulation en quatre espaces, fins de ligne en \n, un seul saut final.</summary>
+    /// <summary>Nombre d'occurrences d'un diagnostic ; 1 pour le paquet publié 0.1.0-preview.1.</summary>
+    private static int Occurrences(RtfDiagnostic diagnostic) =>
+#if HAS_OCCURRENCES
+        diagnostic.Occurrences;
+#else
+        1;
+#endif
+
     private static string Normalize(string text) =>
         text.Replace('\u00A0', ' ').Replace("\r\n", "\n").Replace('\r', '\n').Replace("\t", "    ");
 

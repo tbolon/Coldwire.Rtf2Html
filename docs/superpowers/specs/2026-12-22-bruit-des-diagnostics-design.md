@@ -1,6 +1,6 @@
 # Conception — réduire le bruit des diagnostics
 
-**Statut :** proposé
+**Statut :** approuvé le 2026-12-22, avec une modification : `Info = 0`, `Warning = 1`, `Error = 2`
 **Dépendances :** diagnostics et récupération, éléments sémantiques, paquet `0.1.0-preview.1`, corpus RichTextBox
 
 ## Intent et pourquoi
@@ -89,11 +89,11 @@ Pourquoi cet ordre : D + C règlent le tri sans toucher au modèle d'un diagnost
 
 ## Impact sur l'API publique (`0.1.0-preview.1`)
 
-- **Aucun type, membre ou signature retiré ou modifié.** `RtfConverter.ToHtml` et `RtfConversionResult` ne changent pas.
-- `RtfDiagnosticSeverity` : ajouter `Info = 2`, valeur explicite ajoutée après les existantes (`Warning = 0`, `Error = 1`), sans renumérotation. Conséquence : l'ordre numérique ne suit plus la gravité ; la documentation XML et le README l'indiquent, et on ne recommande pas `>=`. Test de valeurs figées.
+- **Aucun type, membre ou signature retiré.** `RtfConverter.ToHtml` et `RtfConversionResult` ne changent pas.
+- `RtfDiagnosticSeverity` : ajouter `Info` et renuméroter explicitement `Info = 0`, `Warning = 1`, `Error = 2`. L'ordre numérique suit la gravité et `Severity >= Warning` fonctionne. La renumérotation change les valeurs numériques de `Warning` et `Error` : acceptable car `0.1.0-preview.1` n'est utilisé par personne ; les valeurs sont figées par un test.
 - `RtfDiagnosticCode` : ajouter `IgnoredFormatting` en dernier, sans renumérotation.
-- `RtfDiagnostic` : ajouter `int Occurrences { get; }` (1 pour un diagnostic unitaire), seulement si l'étape 3 est approuvée.
-- Compatibilité source : un `switch` exhaustif sur ces énumérations côté client reçoit un cas non traité ; compatibilité binaire conservée. Le paquet n'est qu'en prerelease et l'API y est déclarée instable : cela justifie `0.1.0-preview.2`, sans changement de version majeure.
+- `RtfDiagnostic` : ajouter `int Occurrences { get; }` (1 pour un diagnostic unitaire).
+- Compatibilité source : un `switch` exhaustif sur ces énumérations côté client reçoit un cas non traité ; la renumérotation de `Warning` et `Error` rompt la compatibilité binaire avec `0.1.0-preview.1` (les clients doivent être recompilés). Le paquet n'est qu'en prerelease et l'API y est déclarée instable : cela justifie `0.1.0-preview.2`, sans changement de version majeure.
 - Compatibilité de comportement : un client qui comptait ou affichait tous les diagnostics en verra beaucoup moins et d'un autre niveau. À signaler dans les notes de version.
 - Le mode strict interne (`strictCodes` par code) n'est pas public. Rendre un code strict fatal ne doit pas viser `IgnoredFormatting` par défaut ; décision reportée avec le mode strict.
 - `net8.0` et `net472` : vérifier les deux cibles, la validation de compatibilité d'API de l'empaquetage couvre l'ajout.
@@ -117,7 +117,7 @@ Pourquoi cet ordre : D + C règlent le tri sans toucher au modèle d'un diagnost
 
 ## Documentation
 
-- README et `PACKAGE.md` : expliquer `Info` et le filtrage, avec un exemple `Where(d => d.Severity != RtfDiagnosticSeverity.Info)` ; mettre à jour la phrase « une anomalie locale garde le texte et produit un diagnostic ».
+- README et `PACKAGE.md` : expliquer `Info` et le filtrage, avec un exemple `Where(d => d.Severity >= RtfDiagnosticSeverity.Warning)` ; mettre à jour la phrase « une anomalie locale garde le texte et produit un diagnostic ».
 - Commentaires XML des trois énumérations et de `Occurrences`.
 - `docs/requirements.md` (section Diagnostics et l. 22) et `docs/architecture.md` (section Diagnostics) : catégories, niveaux, regroupement.
 - `tools/RichTextBoxCorpus/README.md` : nouvelles colonnes.
@@ -126,15 +126,25 @@ Pourquoi cet ordre : D + C règlent le tri sans toucher au modèle d'un diagnost
 
 Options d'appel, mode strict public, traduction des messages, sérialisation, prise en charge réelle de la couleur, des retraits ou des tableaux (spécifications séparées).
 
-## Décisions à faire approuver
+## Décisions
 
-| # | Décision | Recommandation |
+Les huit décisions sont approuvées le 2026-12-22, avec une seule modification : numérotation `Info = 0`, `Warning = 1`, `Error = 2` (au lieu de `Info = 2`), pour que l'ordre numérique suive la gravité.
+
+| # | Décision | État |
 | --- | --- | --- |
-| 1 | Option retenue | D + C, puis B ; A en cas particulier ; E reportée |
-| 2 | Ajouter `RtfDiagnosticSeverity.Info = 2` et `RtfDiagnosticCode.IgnoredFormatting` (ajouts d'énumération, risque source pour les `switch` exhaustifs) | oui, en `0.1.0-preview.2` |
-| 3 | Regrouper les `Info` avec `RtfDiagnostic.Occurrences` | oui, dans un second incrément |
-| 4 | Silence total pour `\cf0` et les remises à zéro | oui |
-| 5 | Champs de liens et tableaux (structure ignorée, texte conservé) en `Info` | oui |
-| 6 | Un control word inconnu non classé reste `Warning` | oui |
-| 7 | Remplacer la phrase de `docs/requirements.md` l. 22 | oui |
-| 8 | Seuils du corpus : 0 `Warning`/`Error` sur les documents ordinaires | oui, valeurs à confirmer |
+| 1 | D + C, puis B ; A en cas particulier ; E reportée | approuvée |
+| 2 | `Severity.Info` et `Code.IgnoredFormatting`, version `0.1.0-preview.2` | approuvée, `Info = 0`, `Warning = 1`, `Error = 2` |
+| 3 | Regroupement des `Info` avec `Occurrences` | approuvée |
+| 4 | Silence pour `\cf0` et les remises à zéro | approuvée |
+| 5 | Champs de liens et tableaux en `Info` | approuvée |
+| 6 | Control word inconnu non classé : `Warning` | approuvée |
+| 7 | Remplacer la phrase de `docs/requirements.md` l. 22 | approuvée |
+| 8 | Seuils du corpus : 0 `Warning`/`Error` sur les documents ordinaires | approuvée |
+
+## Réalisation
+
+- Les remises à zéro silencieuses sont tout control word classé de valeur 0 (`\cf0`, `\li0`, `\strike0`…), plus `\plain` et `\pard`.
+- `\pn` (descripteur de puce) produit un seul `Info` et rend silencieux son contenu ; le texte de repli `\pntext` reste signalé.
+- Les tables d'en-tête `\listtable`, `\listoverridetable` et `\mmathPr` sont des métadonnées, ignorées sans diagnostic. Les propriétés d'un `\pict` ne produisent rien de plus que le `Warning` de l'image.
+- `\footnote` et `\chftn` ne sont pas classés : ils restent `Warning`, la note déplace du texte.
+- Le regroupement se fait en fin de conversion, par code, construction et message (donc par control word).

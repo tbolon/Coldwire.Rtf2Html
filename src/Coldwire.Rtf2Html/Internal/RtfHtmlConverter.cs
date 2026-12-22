@@ -25,6 +25,36 @@ internal static class RtfHtmlConverter
             RtfDiagnosticConstruction.Text,
             diagnostic.SourceOffset)));
 
-        return new RtfConversionResult(rendered.Html, Array.AsReadOnly(diagnostics.ToArray()));
+        return new RtfConversionResult(rendered.Html, Array.AsReadOnly(GroupInformational(diagnostics).ToArray()));
+    }
+
+    /// <summary>Regroupe les diagnostics informatifs d'une même construction, à la place de la première occurrence.</summary>
+    private static List<RtfDiagnostic> GroupInformational(IEnumerable<RtfDiagnostic> diagnostics)
+    {
+        var result = new List<RtfDiagnostic>();
+        var firstIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var diagnostic in diagnostics)
+        {
+            if (diagnostic.Severity != RtfDiagnosticSeverity.Info)
+            {
+                result.Add(diagnostic);
+                continue;
+            }
+
+            var key = $"{diagnostic.Code}|{diagnostic.Construction}|{diagnostic.Message}";
+            if (firstIndex.TryGetValue(key, out var index))
+            {
+                var first = result[index];
+                result[index] = new RtfDiagnostic(
+                    first.Severity, first.Code, first.Message, first.Action, first.Construction, first.SourceOffset, first.Occurrences + diagnostic.Occurrences);
+            }
+            else
+            {
+                firstIndex[key] = result.Count;
+                result.Add(diagnostic);
+            }
+        }
+
+        return result;
     }
 }
