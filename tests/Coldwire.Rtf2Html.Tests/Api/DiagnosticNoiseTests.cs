@@ -32,6 +32,8 @@ public sealed class DiagnosticNoiseTests
     [InlineData(@"\fi-360")]
     [InlineData(@"\super")]
     [InlineData(@"\brdrs")]
+    [InlineData(@"\clbrdrt")]
+    [InlineData(@"\trpaddl")]
     public void IgnoredFormattingIsInformationalAndKeepsTheText(string control)
     {
         var result = RtfConverter.ToHtml(@"{\rtf1 " + control + " a}");
@@ -72,6 +74,41 @@ public sealed class DiagnosticNoiseTests
         Assert.Equal(rtf.IndexOf(@"\cf1", StringComparison.Ordinal), color.SourceOffset);
         Assert.Contains("strike", result.Diagnostics[1].Message);
         Assert.Equal(1, result.Diagnostics[1].Occurrences);
+    }
+
+    [Fact]
+    public void GroupingIgnoresTheCaseOfTheControlWord()
+    {
+        var rtf = @"{\rtf1 \cf1 a\CF2 b}";
+        var result = RtfConverter.ToHtml(rtf);
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(2, diagnostic.Occurrences);
+        Assert.Equal(rtf.IndexOf(@"\cf1", StringComparison.Ordinal), diagnostic.SourceOffset);
+    }
+
+    [Theory]
+    [InlineData(@"\brdrmadeup")]
+    [InlineData(@"\trspmadeup")]
+    [InlineData(@"\clbrdrmadeup")]
+    [InlineData(@"\trpaddmadeup")]
+    public void UnknownWordOfAFormattingFamilyStaysAWarning(string control)
+    {
+        var result = RtfConverter.ToHtml(@"{\rtf1 a" + control + " b}");
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(RtfDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(RtfDiagnosticCode.UnsupportedConstruction, diagnostic.Code);
+    }
+
+    [Fact]
+    public void DoubleStrikethroughIsInformationalAndItsResetSilent()
+    {
+        var on = RtfConverter.ToHtml(@"{\rtf1 \strikedl a}");
+        var off = RtfConverter.ToHtml(@"{\rtf1 \strikedl0 a}");
+
+        Assert.Equal(RtfDiagnosticSeverity.Info, Assert.Single(on.Diagnostics).Severity);
+        Assert.Empty(off.Diagnostics);
     }
 
     [Fact]

@@ -32,7 +32,7 @@ internal static class RtfHtmlConverter
     private static List<RtfDiagnostic> GroupInformational(IEnumerable<RtfDiagnostic> diagnostics)
     {
         var result = new List<RtfDiagnostic>();
-        var firstIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        var firstIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var diagnostic in diagnostics)
         {
             if (diagnostic.Severity != RtfDiagnosticSeverity.Info)

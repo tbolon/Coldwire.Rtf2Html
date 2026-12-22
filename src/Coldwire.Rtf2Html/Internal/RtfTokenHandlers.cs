@@ -159,7 +159,7 @@ internal static class RtfControlWords
     public static readonly HashSet<string> IgnoredFormattingControlWords = new(StringComparer.OrdinalIgnoreCase)
     {
         // Caractères
-        "cf", "cb", "cbpat", "highlight", "strike", "striked1", "super", "sub", "nosupersub", "up", "dn",
+        "cf", "cb", "cbpat", "highlight", "strike", "strikedl", "super", "sub", "nosupersub", "up", "dn",
         "caps", "scaps", "outl", "shad", "embo", "impr", "cs", "cchs", "charscalex", "rtlch", "fbidis", "rtlpar", "rtldoc",
         "ulw", "uld", "uldb", "ulth", "ulc",
         // Paragraphes
@@ -171,16 +171,18 @@ internal static class RtfControlWords
         "intbl", "itap", "trowd", "trleft", "trgaph", "trrh", "trqc", "trql", "trqr", "trautofit", "trhdr", "trkeep",
         "cellx", "clvertalc", "clvertalt", "clvertalb", "clmgf", "clmrg", "clvmgf", "clvmrg", "cltxlrtb", "clcbpat", "clshdng",
         "irow", "irowband", "lastrow", "nonesttables",
+        // Bordures et marges de tableau : liste explicite, un mot inconnu de ces familles reste un Warning
+        "brdrt", "brdrb", "brdrl", "brdrr", "brdrbtw", "brdrbar", "brdrs", "brdrth", "brdrsh", "brdrdb", "brdrdot", "brdrdash",
+        "brdrdashsm", "brdrhair", "brdrinset", "brdroutset", "brdrtriple", "brdrnil", "brdrw", "brdrcf",
+        "clbrdrt", "clbrdrb", "clbrdrl", "clbrdrr", "trbrdrt", "trbrdrb", "trbrdrl", "trbrdrr", "trbrdrh", "trbrdrv",
+        "trpaddl", "trpaddt", "trpaddb", "trpaddr", "trpaddfl", "trpaddft", "trpaddfb", "trpaddfr",
+        "trspdl", "trspdt", "trspdb", "trspdr", "trspdfl", "trspdft", "trspdfb", "trspdfr",
         // Champs (liens) : seul le résultat est visible
         "field", "fldinst", "fldrslt", "fldlock", "fldedit",
         Pn
     };
 
-    private static readonly string[] IgnoredFormattingPrefixes = ["brdr", "clbrdr", "trbrdr", "trpad", "trsp"];
-
-    public static bool IsIgnoredFormatting(string name) =>
-        IgnoredFormattingControlWords.Contains(name)
-        || IgnoredFormattingPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    public static bool IsIgnoredFormatting(string name) => IgnoredFormattingControlWords.Contains(name);
 
     public static readonly HashSet<string> KnownControlWords = new(StringComparer.OrdinalIgnoreCase)
     {
