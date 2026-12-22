@@ -82,7 +82,7 @@ D + C ensemble, B ensuite, A en cas particulier ; E reportée.
 
 1. **Classer (D + C).** Les control words de mise en forme dont le texte est conservé produisent `Info` / `IgnoredFormatting` / `ControlWord`. Les champs de liens et les tableaux, dont le texte reste visible mais la structure est ignorée, y sont rangés aussi. `\pict`, `\bin`, valeurs invalides et toutes les dégradations de texte gardent leur sévérité et leur code.
    Un document ordinaire ne produit alors aucun `Warning` ni `Error`, et le client écarte le reste avec un seul test sur `Severity`.
-2. **Silence ciblé (A).** `\cf0`, `\f0`-équivalent et les remises à zéro (`\plain`, `\pard`) restent sans diagnostic, comme les tables de métadonnées : revenir à l'état par défaut ne perd rien.
+2. **Silence ciblé (A).** `\cf0`, les remises à zéro (`\plain`, `\pard`) restent sans diagnostic, comme les tables de métadonnées : revenir à l'état par défaut ne perd rien.
 3. **Regrouper (B).** Un diagnostic `Info` par control word et par document, avec un compteur, positionné sur la première occurrence. Les `Warning` et `Error` restent unitaires : chacun correspond à un endroit précis du texte.
 
 Pourquoi cet ordre : D + C règlent le tri sans toucher au modèle d'un diagnostic ; B supprime le volume, mais change la forme de la liste et se justifie seulement pour `Info`. L'étape 3 peut être livrée dans un second temps si la décision 3 ci-dessous est refusée.
