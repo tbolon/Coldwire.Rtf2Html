@@ -50,6 +50,8 @@ Il ne dépend pas d'AngleSharp pour assurer l'encodage ou la validation.
 
 Collecter les diagnostics produits par les étapes précédentes dans un ordre stable, avec une position source comparable et des codes indépendants des exceptions.
 
+Les mises en forme ignorées (texte conservé) sont classées `Info` / `IgnoredFormatting` puis regroupées par construction à la fin de la conversion ; les pertes ne sont ni reclassées ni regroupées.
+
 ## Génération HTML
 
 Un writer contraint évite de construire un DOM complet pour produire les nœuds déjà connus.

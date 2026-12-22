@@ -31,6 +31,8 @@ foreach (var diagnostic in result.Diagnostics)
 ```
 
 Une anomalie locale garde le texte et produit un diagnostic.
+Une mise en forme non rendue (couleur, retrait, liens, tableaux…) est un diagnostic `Info` regroupé par construction (`Occurrences`) ; pour ne garder que les pertes :
+`result.Diagnostics.Where(d => d.Severity >= RtfDiagnosticSeverity.Warning)`.
 `RtfConversionException` signale une source qui n'est pas du RTF ou qui dépasse une limite de protection.
 
 ## Fonctionnalités prévues

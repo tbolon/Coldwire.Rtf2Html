@@ -19,7 +19,7 @@ Transformer une entrée RTF en fragment HTML avec priorité à la conservation d
 - Une construction locale inconnue ou non supportée peut être remplacée ou omise si un diagnostic l'indique.
 - Un mode strict opt-in permettra de rendre certains diagnostics fatals ; il n'est pas public dans la première version.
 - Une erreur globale d'entrée, d'E/S ou de limite lève une exception typée.
-- Une mise en page sans effet sur le texte est ignorée sans diagnostic.
+- Une mise en forme ou une structure non rendue dont le texte visible est conservé (couleur, retrait, alignement, barré, puces natives, liens, tableaux) est signalée par un diagnostic `Info` ; la remise à l'état par défaut (`\cf0`, `\li0`, `\plain`, `\pard`) est silencieuse. Une perte de données reste `Warning` ou `Error`.
 - TODO : définir les catégories de diagnostic rendues fatales en mode strict.
 - TODO : définir si une exception stricte transporte un résultat partiel.
 
@@ -29,7 +29,7 @@ Le convertisseur préserve le texte visible récupérable, y compris les caract�
 
 Une construction inconnue ne doit pas supprimer silencieusement le texte qui suit.
 
-Chaque image omise, objet non rendu ou construction non prise en charge produit un diagnostic.
+Chaque image omise, objet non rendu ou construction non prise en charge produit un diagnostic (`Warning` s'il y a perte, `Info` si seule une mise en forme est ignorée).
 
 Les jeux de caractères des polices et les pages de code Windows courantes sont décodés.
 
@@ -75,7 +75,11 @@ Chaque diagnostic fournit au minimum une sévérité, un code stable, un message
 
 Une omission ou un remplacement local de données produit au moins un diagnostic.
 
-TODO : définir les codes publics, les niveaux de sévérité et l'unité des offsets.
+Trois niveaux, ordonnés par gravité : `Info` (mise en forme ignorée, texte intact), `Warning` (perte récupérable), `Error` (dégradation plus grave). `Severity >= Warning` écarte le bruit informatif.
+Le code `IgnoredFormatting` désigne la mise en forme ignorée ; il n'est jamais utilisé pour une perte de texte, et un control word inconnu non classé reste `Warning`.
+Les diagnostics `Info` d'une même construction sont regroupés par document : un seul diagnostic porte `Occurrences` et la position de la première occurrence. `Warning` et `Error` restent unitaires.
+
+TODO : définir l'unité des offsets.
 
 ## Entrées et limites
 

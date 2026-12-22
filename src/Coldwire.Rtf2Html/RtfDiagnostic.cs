@@ -1,15 +1,18 @@
 namespace Coldwire.Rtf2Html;
 
 /// <summary>
-/// Sévérité d'un diagnostic.
+/// Sévérité d'un diagnostic. Les valeurs numériques suivent la gravité : <c>Severity &gt;= Warning</c> écarte les <see cref="Info"/>.
 /// </summary>
 public enum RtfDiagnosticSeverity
 {
+    /// <summary>Mise en forme ignorée ; le texte visible est intact.</summary>
+    Info = 0,
+
     /// <summary>Perte récupérable.</summary>
-    Warning,
+    Warning = 1,
 
     /// <summary>Dégradation plus grave.</summary>
-    Error,
+    Error = 2,
 }
 
 /// <summary>
@@ -28,6 +31,9 @@ public enum RtfDiagnosticCode
 
     /// <summary>Page de code ou jeu de caractères non décodé.</summary>
     UnknownCodePage,
+
+    /// <summary>Mise en forme ou structure ignorée dont le texte visible est conservé.</summary>
+    IgnoredFormatting,
 }
 
 /// <summary>
@@ -72,7 +78,8 @@ public sealed class RtfDiagnostic
         string message,
         string action,
         RtfDiagnosticConstruction construction,
-        int? sourceOffset)
+        int? sourceOffset,
+        int occurrences = 1)
     {
         Severity = severity;
         Code = code;
@@ -80,6 +87,7 @@ public sealed class RtfDiagnostic
         Action = action;
         Construction = construction;
         SourceOffset = sourceOffset;
+        Occurrences = occurrences;
     }
 
     /// <summary>Sévérité.</summary>
@@ -99,4 +107,11 @@ public sealed class RtfDiagnostic
 
     /// <summary>Position indicative depuis le début de la source, lorsqu'elle est connue.</summary>
     public int? SourceOffset { get; }
+
+    /// <summary>
+    /// Nombre d'occurrences regroupées dans ce diagnostic, 1 pour un diagnostic unitaire.
+    /// Seuls les diagnostics <see cref="RtfDiagnosticSeverity.Info"/> sont regroupés, par construction et par document ;
+    /// <see cref="SourceOffset"/> désigne alors la première occurrence.
+    /// </summary>
+    public int Occurrences { get; }
 }

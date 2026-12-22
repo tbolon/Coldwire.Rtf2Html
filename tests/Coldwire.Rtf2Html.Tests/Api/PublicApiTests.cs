@@ -114,7 +114,9 @@ public sealed class PublicApiTests
         var result = RtfConverter.ToHtml(@"{\rtf1 " + control + " a}");
 
         Assert.Equal("<p>a</p>", result.Html);
-        Assert.Single(result.Diagnostics);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(RtfDiagnosticSeverity.Info, diagnostic.Severity);
+        Assert.Equal(RtfDiagnosticCode.IgnoredFormatting, diagnostic.Code);
     }
 
     [Fact]
