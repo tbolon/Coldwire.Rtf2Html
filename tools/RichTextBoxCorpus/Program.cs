@@ -44,7 +44,15 @@ internal static class Program
             if (!stress && testCase.Name.EndsWith("-xxl", StringComparison.Ordinal)) continue;
 
             total++;
-            var rtf = testCase.Source is { } direct ? direct : Cases.RenderWithControl(testCase);
+            var rtf = testCase.Source is { } source ? source() : Cases.RenderWithControl(testCase);
+            var safeName = Regex.Replace(testCase.Name, @"[^\w\-]", "_");
+            if (outDir != null)
+            {
+                // Écrit avant la conversion : l'entrée fautive reste disponible si elle lève une exception.
+                // UTF-8 : le fichier contient exactement la chaîne convertie, caractères littéraux compris.
+                File.WriteAllText(Path.Combine(outDir, safeName + ".rtf"), rtf, new UTF8Encoding(false));
+            }
+
             var sw = Stopwatch.StartNew();
             RtfConversionResult result;
             try
@@ -89,9 +97,7 @@ internal static class Program
 
             if (outDir != null)
             {
-                var safe = Regex.Replace(testCase.Name, @"[^\w\-]", "_");
-                File.WriteAllText(Path.Combine(outDir, safe + ".rtf"), rtf, Encoding.ASCII);
-                File.WriteAllText(Path.Combine(outDir, safe + ".html"), result.Html, new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(outDir, safeName + ".html"), result.Html, new UTF8Encoding(false));
             }
 
             if (testCase.Name.StartsWith("long", StringComparison.Ordinal)) Measure(rtf, runs);

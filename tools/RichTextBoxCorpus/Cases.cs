@@ -5,7 +5,7 @@ using System.Windows.Forms;
 namespace RichTextBoxCorpus;
 
 /// <summary>Un document à fabriquer et le texte visible attendu (\n entre paragraphes).</summary>
-internal sealed record Case(string Name, Action<RichTextBox>? Build, string Expected, string? Source = null);
+internal sealed record Case(string Name, Action<RichTextBox>? Build, string Expected, Func<string>? Source = null);
 
 internal static class Cases
 {
@@ -190,14 +190,20 @@ internal static class Cases
     /// <summary>Répète le corps d'un document déjà fabriqué : bien plus rapide que de le saisir dans le contrôle.</summary>
     private static Case Repeated(string name, Case source, int times)
     {
-        var rtf = RenderWithControl(source);
-        var start = rtf.IndexOf(@"\pard", StringComparison.Ordinal);
-        var end = rtf.LastIndexOf('}');
-        var body = rtf.Substring(start, end - start);
-        var builder = new StringBuilder(rtf.Substring(0, start));
-        for (var i = 0; i < times; i++) builder.Append(body.TrimEnd());
-        builder.Append(rtf, end, rtf.Length - end);
-        return new(name, null, string.Join("\n", Enumerable.Repeat(source.Expected, times)), builder.ToString());
+        // Génération différée : rien n'est construit si le cas est filtré.
+        string Generate()
+        {
+            var rtf = RenderWithControl(source);
+            var start = rtf.IndexOf(@"\pard", StringComparison.Ordinal);
+            var end = rtf.LastIndexOf('}');
+            var body = rtf.Substring(start, end - start);
+            var builder = new StringBuilder(rtf.Substring(0, start));
+            for (var i = 0; i < times; i++) builder.Append(body.TrimEnd());
+            builder.Append(rtf, end, rtf.Length - end);
+            return builder.ToString();
+        }
+
+        return new(name, null, string.Join("\n", Enumerable.Repeat(source.Expected, times)), Generate);
     }
 
     private static Case LongText(string name, int count)
@@ -238,7 +244,7 @@ internal static class Cases
             }
 
             // Le même RTF fourni directement, sans passer par le contrôle.
-            yield return new("direct-" + name, null, expected, rtf);
+            yield return new("direct-" + name, null, expected, () => rtf);
         }
     }
 }

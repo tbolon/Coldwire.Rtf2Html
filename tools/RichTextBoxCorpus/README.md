@@ -14,5 +14,5 @@ dotnet run --project tools/RichTextBoxCorpus -c Release -p:UsePublishedPackage=t
 
 Pour chaque cas : statut (`OK`, `BLANCS` si seuls des blancs diffèrent, `PERTE/ALTERATION`), taille, nombre de diagnostics (regroupés par message) et durée.
 Le code de sortie est 1 si un texte est perdu ou altéré, ou si une exception de conversion est levée.
-`--out` écrit aussi le RTF et le HTML de chaque cas ; ne pas les versionner.
+`--out` écrit aussi le RTF (avant la conversion, en UTF-8) et le HTML (si la conversion réussit) de chaque cas ; ne pas les versionner.
 Après un changement de `-p:UsePublishedPackage`, supprimer `obj` et `bin` de l'outil.
