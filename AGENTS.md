@@ -29,6 +29,7 @@ Tests run with Microsoft.Testing.Platform.
 
 - `src/Coldwire.Rtf2Html/`: library.
 - `tests/Coldwire.Rtf2Html.Tests/`: tests.
+- `tools/RichTextBoxCorpus/`: outil Windows hors solution et hors paquet, qui essaie la bibliothèque sur du RTF produit par `RichTextBox`.
 - `docs/introduction.md`: project history and context.
 - `docs/requirements.md`: cross-feature product requirements.
 - `docs/architecture.md`: technical direction and known risks.

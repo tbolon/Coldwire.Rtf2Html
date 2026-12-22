@@ -91,6 +91,10 @@ internal static class RtfControlWords
         ["rquote"] = "\u2019",
         ["ldblquote"] = "\u201C",
         ["rdblquote"] = "\u201D",
+        ["zwj"] = "\u200D",
+        ["zwnj"] = "\u200C",
+        ["ltrmark"] = "\u200E",
+        ["rtlmark"] = "\u200F",
     };
 
     public const string Line = "line";
@@ -176,6 +180,10 @@ internal static class RtfControlWords
         "rquote",
         "ldblquote",
         "rdblquote",
+        "zwj",
+        "zwnj",
+        "ltrmark",
+        "rtlmark",
         Rtf,
         Ansi,
         Ansicpg,

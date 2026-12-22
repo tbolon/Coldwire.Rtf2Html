@@ -47,6 +47,7 @@ public sealed class TextPreservationTests
     [InlineData(@"a{\pict\pngblip 89504e47}b{\*\shppict{\pict 00}}c", "abc\n")]
     [InlineData(@"a{\object\objemb{\*\objdata 0102}{\result objet}}b", "aobjetb\n")]
     [InlineData(@"caf\'e9 \u8364? \u-10179?\u-8704? \{x\} \\ a\~b", "café € 😀 {x} \\ a b\n")]
+    [InlineData(@"a\zwj b\zwnj c\ltrmark d\rtlmark e", "a\u200Db\u200Cc\u200Ed\u200Fe\n")]
     [InlineData(@"a   b\tab c", "a   b    c\n")]
     [InlineData(@"  debut\par   suite\line   fin", "  debut\n  suite\n  fin\n")]
     [InlineData(@"un\:deux\|trois", "undeuxtrois\n")]

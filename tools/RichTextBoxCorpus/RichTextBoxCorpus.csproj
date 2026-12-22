@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Outil de développement, hors paquet et hors solution : fabrique du RTF avec le vrai contrôle RichTextBox
+    et le passe à la bibliothèque. Windows uniquement.
+    Pour essayer le paquet publié : dotnet run -p:UsePublishedPackage=true
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>RichTextBoxCorpus</RootNamespace>
+    <PublishedPackageVersion>0.1.0-preview.1</PublishedPackageVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UsePublishedPackage)' != 'true'">
+    <ProjectReference Include="..\..\src\Coldwire.Rtf2Html\Coldwire.Rtf2Html.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePublishedPackage)' == 'true'">
+    <PackageReference Include="Coldwire.Rtf2Html" VersionOverride="$(PublishedPackageVersion)" />
+  </ItemGroup>
+</Project>
